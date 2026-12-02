@@ -4,13 +4,13 @@
 Ollama server over its HTTP API with the standard library (no client package, Q-14);
 ``FakeBackend`` returns scripted replies for tests.
 
-Ollama details: ``POST /api/chat`` with ``stream: false`` and ``think: false`` (qwen3 would
-otherwise emit reasoning text); ``format: "json"`` until US-PRE-E00-S06 passes the full
-schema. A refused connection means the server is not running -> MODEL_INCOMPATIBLE; a
-socket timeout -> LLM_TIMEOUT. ``GET /api/version`` gives the runtime version and
-``GET /api/tags`` the installed models with their sha256 ``digest`` and
-``details.quantization_level`` (used by the integrity check, US-PRE-E00-S07); ``GET /api/ps``
-lists loaded models with ``size`` and ``size_vram`` (share of the model on the GPU, for health).
+Ollama details: ``POST /api/chat`` with ``stream: false``; ``think`` and ``options`` come
+only from the inference lock (US-PRE-E00-S08; ``think: false`` stops qwen3 emitting reasoning
+text); ``format: "json"`` until US-PRE-E00-S06 passes the full schema. A refused connection
+means the server is not running -> MODEL_INCOMPATIBLE; a socket timeout -> LLM_TIMEOUT.
+``GET /api/version`` gives the runtime version, ``GET /api/tags`` the installed models with
+their sha256 ``digest`` and ``details.quantization_level`` (integrity check, US-PRE-E00-S07),
+and ``GET /api/ps`` the loaded models with ``size`` and ``size_vram`` (GPU share, for health).
 """
 
 # >>> STORY-GUIDE  US-PRE-E00-S06 - Grammar-constrained decoding
@@ -21,16 +21,6 @@ lists loaded models with ``size`` and ``size_vram`` (share of the model on the G
 # Collaborates:  llm/grammar.py.
 # Tests:         tests/llm/test_grammar.py
 # Assumptions:   A-6.
-# <<< STORY-GUIDE
-
-# >>> STORY-GUIDE  US-PRE-E00-S08 - Inference configuration lock
-# Purpose:       Apply the locked parameters when loading and sampling.
-# Build:         Send 'options' and 'think' only from InferenceLock.as_ollama_options(); stream=false.
-# Contract:      no other code passes sampler arguments.
-# Pattern:       Adapter detail.
-# Collaborates:  config.py.
-# Tests:         tests/test_repeatability.py
-# Assumptions:   A-8.
 # <<< STORY-GUIDE
 
 import json
@@ -104,7 +94,7 @@ class FakeBackend:
 class OllamaBackend:
     """Backend for a local Ollama server.
 
-    State: base URL, model tag and timeout from ``Settings``.
+    State: base URL, model tag, timeout and the inference lock from ``Settings``.
     Use: one instance per service; calls are synchronous.
     """
 
@@ -112,11 +102,12 @@ class OllamaBackend:
         self.base_url = settings.ollama.base_url.rstrip("/")
         self.timeout_s = settings.ollama.timeout_s
         self.model = settings.model.name
+        self.lock = settings.inference
 
     def generate(self, system: str, user: str) -> str:
         """Ask the model for one JSON reply.
 
-        Does: one non-streaming ``POST /api/chat`` call.
+        Does: one non-streaming ``POST /api/chat`` call with the locked options.
         Takes: system prompt and user message.
         Returns: the assistant message content (raw text, expected to be JSON).
         Fails with: MODEL_INCOMPATIBLE (server down or model missing), LLM_TIMEOUT.
@@ -125,8 +116,9 @@ class OllamaBackend:
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
-            "think": False,
+            "think": self.lock.think,
             "format": "json",
+            "options": self.lock.as_ollama_options(),
         }
         reply = self._request("POST", "/api/chat", body)
         return str(reply.get("message", {}).get("content", ""))

@@ -78,7 +78,8 @@ class Fingerprint(BaseModel):
     """Everything needed to tell whether two outputs came from the same model and runtime.
 
     ``model_sha256`` is the Ollama model digest; ``runtime`` is always ``ollama``.
-    ``prompt_version`` and ``seed`` stay ``None`` until US-PRE-E00-S05 and US-PRE-E00-S08.
+    ``seed`` is the locked seed (US-PRE-E00-S08); ``prompt_version`` stays ``None`` until
+    US-PRE-E00-S05.
     """
 
     model_name: str

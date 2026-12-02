@@ -1,4 +1,4 @@
-"""Tests for the refine pipeline (US-PRE-BASE-S00, integrity step US-PRE-E00-S07)."""
+"""Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08)."""
 
 import json
 
@@ -68,6 +68,7 @@ def test_each_step_writes_decision_record(settings, log):
     steps = [(r["step"], r["decision"]) for r in log.records]
     assert steps == [
         ("integrity", "verified"),
+        ("inference", "locked"),
         ("input", "accepted"),
         ("validate", "rejected"),
         ("validate", "accepted"),
@@ -81,6 +82,7 @@ def test_fingerprint_logged_with_run(settings, log):
 
     data = log.records[0]["data"]
     assert data["model_sha256"] == DIGEST
+    assert data["seed"] == 42
     assert set(data) == {
         "model_name",
         "model_sha256",
@@ -104,3 +106,12 @@ def test_wrong_model_logged_and_stops_before_generation(settings, log):
     record = log.records[0]
     assert (record["step"], record["decision"]) == ("integrity", "rejected")
     assert (record["data"]["expected"], record["data"]["actual"]) == (DIGEST, "b" * 64)
+
+
+def test_locked_inference_values_logged_per_run(settings, log):
+    run(RefineRequest(text="a fox"), settings, FakeBackend([VALID_REPLY], models=MODELS), log)
+
+    record = log.records[1]
+    assert (record["step"], record["decision"]) == ("inference", "locked")
+    assert record["data"]["temperature"] == 0.0
+    assert record["data"]["num_ctx"] == 8192

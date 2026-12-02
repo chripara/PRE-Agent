@@ -1,10 +1,10 @@
-"""Tests for settings loading (US-PRE-BASE-S00; inference lock tests belong to US-PRE-E00-S08)."""
+"""Tests for settings loading (US-PRE-BASE-S00, model digest US-PRE-E00-S07, inference lock US-PRE-E00-S08)."""
 
 from pathlib import Path
 
 import pytest
 
-from pre.config import load_settings
+from pre.config import InferenceLock, load_settings
 from pre.constants import INVALID_INPUT
 from pre.errors import PreError
 
@@ -12,6 +12,17 @@ REPO = Path(__file__).resolve().parents[1]
 GOOD = """
 ollama: {base_url: "http://127.0.0.1:11434", timeout_s: 30}
 model: {name: "qwen3:14b", digest: "sha256:abc"}
+inference:
+  num_thread: 8
+  num_batch: 512
+  num_ctx: 8192
+  num_gpu: 999
+  seed: 42
+  temperature: 0
+  top_k: 1
+  top_p: 1.0
+  repeat_penalty: 1.0
+  think: false
 prompts_path: prompts/system.yaml
 decision_log_path: null
 """
@@ -22,6 +33,7 @@ def test_project_config_loads():
 
     assert settings.model.name == "qwen3:14b"
     assert settings.prompts_path == REPO / "prompts" / "system.yaml"
+    assert settings.inference.temperature == 0
 
 
 def test_model_digest_loaded_and_null_means_not_set(tmp_path):
@@ -56,3 +68,30 @@ def test_unknown_or_missing_keys_rejected(tmp_path, bad):
         load_settings(tmp_path / "pre.yaml")
 
     assert caught.value.code == INVALID_INPUT
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        GOOD.replace("  think: false\n", "  think: false\n  mirostat: 0\n"),
+        GOOD.replace("  num_batch: 512\n", ""),
+        GOOD.replace("num_ctx: 8192", "num_ctx: big"),
+    ],
+)
+def test_inference_lock_rejects_unknown_keys(tmp_path, bad):
+    (tmp_path / "pre.yaml").write_text(bad, encoding="utf-8")
+
+    with pytest.raises(PreError) as caught:
+        load_settings(tmp_path / "pre.yaml")
+
+    assert caught.value.code == INVALID_INPUT
+
+
+def test_inference_lock_loaded_and_options_exclude_think(tmp_path):
+    (tmp_path / "pre.yaml").write_text(GOOD, encoding="utf-8")
+
+    lock = load_settings(tmp_path / "pre.yaml").inference
+
+    assert lock == InferenceLock(8, 512, 8192, 999, 42, 0.0, 1, 1.0, 1.0, False)
+    assert "think" not in lock.as_ollama_options()
+    assert lock.as_ollama_options()["num_ctx"] == 8192

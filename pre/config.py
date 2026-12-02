@@ -2,19 +2,9 @@
 
 ``load_settings`` reads the YAML file into frozen dataclasses and rejects unknown or
 missing keys, so a typo in the config fails at start-up instead of being ignored.
+``InferenceLock`` is the locked inference profile (US-PRE-E00-S08): every option the backend
+sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducibility.md).
 """
-
-# >>> STORY-GUIDE  US-PRE-E00-S08 - Deterministic inference configuration lock
-# Purpose:       Pin inference parameters and expose them for logging.
-# Build:         InferenceLock (Ollama options): num_thread, num_batch, num_ctx, num_gpu, seed, temperature=0, top_k, top_p, repeat_penalty; think=False.
-#                as_ollama_options() -> dict sent with every request.
-#                as_log_dict() for the per-run decision record.
-# Contract:      InferenceLock (frozen); missing or extra keys rejected.
-# Pattern:       Frozen dataclass inside Settings.
-# Collaborates:  llm/backend.py, pipeline.py.
-# Tests:         tests/test_config.py::test_inference_lock_rejects_unknown_keys
-# Assumptions:   A-21 (rope fixed by model), A-23.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E13-S04 - Confidence-based model tiering
 # Purpose:       Tier -> model path table.
@@ -36,7 +26,7 @@ missing keys, so a typo in the config fails at start-up instead of being ignored
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -61,9 +51,32 @@ class ModelSettings:
 
 
 @dataclass(frozen=True)
+class InferenceLock:
+    """Pinned Ollama options; ``think`` is sent as a request field, the rest as ``options``."""
+
+    num_thread: int
+    num_batch: int
+    num_ctx: int
+    num_gpu: int
+    seed: int
+    temperature: float
+    top_k: int
+    top_p: float
+    repeat_penalty: float
+    think: bool
+
+    def as_ollama_options(self) -> dict[str, Any]:
+        """Return the ``options`` object of an Ollama request (every field except ``think``)."""
+        options = asdict(self)
+        del options["think"]
+        return options
+
+
+@dataclass(frozen=True)
 class Settings:
     ollama: OllamaSettings
     model: ModelSettings
+    inference: InferenceLock
     prompts_path: Path
     decision_log_path: Path | None
 
@@ -75,6 +88,24 @@ def _section(data: dict[str, Any], name: str, keys: set[str]) -> dict[str, Any]:
     return section
 
 
+def _inference_lock(section: dict[str, Any]) -> InferenceLock:
+    try:
+        return InferenceLock(
+            num_thread=int(section["num_thread"]),
+            num_batch=int(section["num_batch"]),
+            num_ctx=int(section["num_ctx"]),
+            num_gpu=int(section["num_gpu"]),
+            seed=int(section["seed"]),
+            temperature=float(section["temperature"]),
+            top_k=int(section["top_k"]),
+            top_p=float(section["top_p"]),
+            repeat_penalty=float(section["repeat_penalty"]),
+            think=section["think"] is True,
+        )
+    except (TypeError, ValueError) as exc:
+        raise PreError(INVALID_INPUT, f"config section 'inference' has a bad value: {exc}") from exc
+
+
 def load_settings(path: Path) -> Settings:
     """Load and validate the engine configuration.
 
@@ -84,12 +115,13 @@ def load_settings(path: Path) -> Settings:
     Fails with: ``PreError(INVALID_INPUT)`` when the file has unknown, missing or malformed keys.
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    expected = {"ollama", "model", "prompts_path", "decision_log_path"}
+    expected = {"ollama", "model", "inference", "prompts_path", "decision_log_path"}
     if not isinstance(data, dict) or set(data) != expected:
         raise PreError(INVALID_INPUT, f"config must have top-level keys {sorted(expected)}")
     base = path.parent
     ollama = _section(data, "ollama", {"base_url", "timeout_s"})
     model = _section(data, "model", {"name", "digest"})
+    inference = _section(data, "inference", {f.name for f in fields(InferenceLock)})
     log_path = data["decision_log_path"]
     return Settings(
         ollama=OllamaSettings(
@@ -98,6 +130,7 @@ def load_settings(path: Path) -> Settings:
         model=ModelSettings(
             name=str(model["name"]), digest=str(model["digest"]) if model["digest"] else None
         ),
+        inference=_inference_lock(inference),
         prompts_path=(base / data["prompts_path"]).resolve(),
         decision_log_path=(base / log_path).resolve() if log_path else None,
     )

@@ -43,6 +43,7 @@ def test_generate_sends_chat_request_and_returns_content(monkeypatch, settings):
     assert request.full_url == "http://127.0.0.1:11434/api/chat"
     assert body["model"] == "qwen3:14b"
     assert (body["stream"], body["think"], body["format"]) == (False, False, "json")
+    assert body["options"] == settings.inference.as_ollama_options()
     assert timeout == 5
 
 

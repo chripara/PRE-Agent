@@ -2,7 +2,8 @@
 
 How it works:
 1. Start a decision-log run; verify the model and log the runtime fingerprint (a rejected
-   model is logged with expected/actual digest and stops the run before any generation).
+   model is logged with expected/actual digest and stops the run before any generation);
+   log the locked inference profile used for this run.
 2. Load the system prompt and render the request (text, SSA, controls) as the user message.
 3. Ask the backend for JSON; parse it and validate it as ``LlmExpansion``.
 4. On a parse or validation failure retry once, then fail with LLM_OUTPUT_INVALID.
@@ -81,6 +82,7 @@ Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail.
 # <<< STORY-GUIDE
 
 import json
+from dataclasses import asdict
 
 from pydantic import ValidationError
 
@@ -114,12 +116,13 @@ def run(
     """
     log.start_run()
     try:
-        # TODO(US-PRE-E00-S05, US-PRE-E00-S08): pass prompt_version and seed.
-        runtime = fingerprint(settings.model, backend)
+        # TODO(US-PRE-E00-S05): pass prompt_version.
+        runtime = fingerprint(settings.model, backend, seed=settings.inference.seed)
     except PreError as exc:
         log.record("integrity", "rejected", reason=exc.message, **exc.details)
         raise
     log.record("integrity", "verified", **runtime.model_dump())
+    log.record("inference", "locked", **asdict(settings.inference))
     system = load_system_prompt(settings.prompts_path)
     user = build_user_message(request)
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))

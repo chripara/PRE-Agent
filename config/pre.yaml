@@ -3,17 +3,8 @@
 # model.digest: the sha256 digest Ollama reports for that tag (US-PRE-E00-S07). Requests and health
 # fail with MODEL_INCOMPATIBLE until it is set (fail closed, Q-13). Get it after `ollama pull` with:
 #   curl -s http://127.0.0.1:11434/api/tags   (the 'digest' of the entry named qwen3:14b)
-
-# >>> STORY-GUIDE  US-PRE-E00-S08 - Inference configuration lock
-# Purpose:       Locked inference profile.
-# Build:         ollama: base_url http://127.0.0.1:11434, timeout_s.
-#                inference: num_thread, num_batch, num_ctx: 8192, num_gpu, seed, temperature: 0, top_k, top_p, repeat_penalty, think: false.
-# Contract:      values logged per run.
-# Pattern:       Config section.
-# Collaborates:  pre/config.py.
-# Tests:         tests/test_config.py
-# Assumptions:   A-23; OLLAMA_NUM_PARALLEL=1 on the server (environment.md).
-# <<< STORY-GUIDE
+# inference: the locked reproducible profile (US-PRE-E00-S08), sent with every request and logged
+# per run; see docs/reproducibility.md. Ollama itself must run with OLLAMA_NUM_PARALLEL=1.
 
 ollama:
   base_url: http://127.0.0.1:11434
@@ -21,5 +12,16 @@ ollama:
 model:
   name: qwen3:14b
   digest: null
+inference:
+  num_thread: 8
+  num_batch: 512
+  num_ctx: 8192
+  num_gpu: 999
+  seed: 42
+  temperature: 0
+  top_k: 1
+  top_p: 1.0
+  repeat_penalty: 1.0
+  think: false
 prompts_path: ../prompts/system.yaml
 decision_log_path: ../logs/decisions.jsonl
