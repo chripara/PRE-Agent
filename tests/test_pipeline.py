@@ -1,4 +1,5 @@
-"""Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08)."""
+"""Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08,
+retry policy under the decoding schema US-PRE-E00-S06)."""
 
 import json
 
@@ -37,9 +38,11 @@ def test_user_message_carries_text_ssa_and_controls(settings, log):
     assert json.loads(user)["controls"]["lora"] == ["ink_v1"]
 
 
-@pytest.mark.parametrize("bad", ["not json", '{"positive_prompt": "x"}'])
-def test_invalid_output_retried_once_then_succeeds(settings, log, bad):
-    backend = FakeBackend([bad, VALID_REPLY], models=MODELS)
+INVALID = '{"positive_prompt": "x"}'
+
+
+def test_invalid_output_retried_once_then_succeeds(settings, log):
+    backend = FakeBackend([INVALID, VALID_REPLY], models=MODELS)
 
     output = run(RefineRequest(text="a fox"), settings, backend, log)
 
@@ -48,20 +51,33 @@ def test_invalid_output_retried_once_then_succeeds(settings, log, bad):
 
 
 def test_invalid_output_retried_once_then_error(settings, log):
-    backend = FakeBackend(["not json", "still not json", VALID_REPLY], models=MODELS)
+    backend = FakeBackend([INVALID, INVALID, VALID_REPLY], models=MODELS)
 
     with pytest.raises(PreError) as caught:
         run(RefineRequest(text="a fox"), settings, backend, log)
 
     assert caught.value.code == LLM_OUTPUT_INVALID
+    assert caught.value.details["structural"] is False
     assert len(backend.calls) == 2
+
+
+def test_retry_only_on_validation_error(settings, log):
+    backend = FakeBackend(["not json", VALID_REPLY], models=MODELS)
+
+    with pytest.raises(PreError) as caught:
+        run(RefineRequest(text="a fox"), settings, backend, log)
+
+    assert caught.value.code == LLM_OUTPUT_INVALID
+    assert caught.value.details == {"errors": ["JSONDecodeError"], "structural": True}
+    assert len(backend.calls) == 1
+    assert (log.records[-1]["step"], log.records[-1]["decision"]) == ("validate", "rejected")
 
 
 def test_each_step_writes_decision_record(settings, log):
     run(
         RefineRequest(text="a fox"),
         settings,
-        FakeBackend(["oops", VALID_REPLY], models=MODELS),
+        FakeBackend([INVALID, VALID_REPLY], models=MODELS),
         log,
     )
 

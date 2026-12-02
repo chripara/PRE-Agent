@@ -1,6 +1,10 @@
-# >>> STORY-GUIDE  US-PRE-E00-S06 / US-PRE-E11-S01 / US-PRE-E11-S03 - CI gates (approved A-01)
+# CI (A-01): lint, format and unit tests on every push and pull request; no GPU, no Ollama.
+# The decoding-schema drift check (US-PRE-E00-S06) is tests/llm/test_grammar.py::test_grammar_matches_schema,
+# run by the pytest step: a stale pre/llm/output.schema.json fails the job.
+
+# >>> STORY-GUIDE  US-PRE-E11-S01 / US-PRE-E11-S03 - CI gates (approved A-01)
 # Purpose:       Run lint, types and unit tests on every push and pull request; no GPU, no Ollama.
-# Build:         E00-S06: schema-drift test runs here. E11-S01: add `python -m pre.eval.harness --check-baseline` step when it exists.
+# Build:         E11-S01: add `python -m pre.eval.harness --check-baseline` step when it exists.
 #                E11-S03: model/hash tests stay local (`-m model`); document that in docs/reproducibility.md.
 # Contract:      Job fails on any ruff, mypy or pytest failure.
 # Pattern:       One job, one Python version.

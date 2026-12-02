@@ -1,6 +1,8 @@
 """Tests for the HTTP layer (US-PRE-BASE-S00, fingerprint US-PRE-E00-S07)."""
 
 import threading
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,10 +80,10 @@ class BlockingBackend(FakeBackend):
         self.entered = threading.Event()
         self.release = threading.Event()
 
-    def generate(self, system: str, user: str) -> str:
+    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str:
         self.entered.set()
         self.release.wait(timeout=5)
-        return super().generate(system, user)
+        return super().generate(system, user, schema)
 
 
 def test_concurrent_request_gets_429(settings, log):

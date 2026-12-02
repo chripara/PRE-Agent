@@ -6,21 +6,14 @@ How it works:
    rejected model is logged with expected/actual digest and stops the run before any
    generation); log the locked inference profile used for this run.
 3. Render the request (text, SSA, controls) as the user message.
-4. Ask the backend for JSON; parse it and validate it as ``LlmExpansion``.
-5. On a parse or validation failure retry once, then fail with LLM_OUTPUT_INVALID.
+4. Ask the backend for JSON constrained to the ``LlmExpansion`` schema (US-PRE-E00-S06);
+   parse it and validate it.
+5. A reply that is not JSON at all fails at once with LLM_OUTPUT_INVALID: under the grammar
+   that is a runtime defect, and asking again would not fix it. A reply that parses but
+   fails validation (what the grammar cannot express, e.g. a value range) is retried once.
 6. Add ``meta`` (the fingerprint) and return ``PreOutput``.
 Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
 """
-
-# >>> STORY-GUIDE  US-PRE-E00-S06 - Grammar-constrained decoding
-# Purpose:       Retry only on semantic/validation failure.
-# Build:         Call generate with build_format().
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  llm/grammar.py.
-# Tests:         tests/test_pipeline.py::test_retry_only_on_validation_error
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E02-S04 - Prompt-injection resistance
 # Purpose:       Sanitize before building the context.
@@ -92,6 +85,7 @@ from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.llm.backend import LlmBackend
+from pre.llm.grammar import build_format
 from pre.llm.integrity import fingerprint
 from pre.llm.prompts import load_prompts
 from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
@@ -109,12 +103,14 @@ def run(
 ) -> PreOutput:
     """Refine one prompt.
 
-    Does: calls the backend (at most twice) and writes a decision-log record per step.
+    Does: calls the backend (at most twice, each call with the decoding schema) and writes a
+    decision-log record per step.
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
     Fails with: INVALID_INPUT when the prompt file was edited without a new hash;
-    MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
-    unusable replies; backend errors pass through.
+    MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID for a reply
+    that is not JSON (no retry) or after two replies that fail validation (``details``:
+    errors, structural); backend errors pass through.
     """
     log.start_run()
     prompts = load_prompts(settings.prompts_path)
@@ -131,16 +127,30 @@ def run(
     user = build_user_message(request)
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
     errors: list[str] = []
+    schema = build_format()
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        raw = backend.generate(system, user)
+        raw = backend.generate(system, user, schema)
         try:
-            expansion = LlmExpansion.model_validate(json.loads(raw))
-        except (json.JSONDecodeError, ValidationError) as exc:
-            errors.append(type(exc).__name__)
-            log.record("validate", "rejected", attempt=attempt, error=type(exc).__name__)
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            log.record("validate", "rejected", attempt=attempt, error="JSONDecodeError")
+            raise PreError(
+                LLM_OUTPUT_INVALID,
+                "model output is not JSON despite the decoding schema",
+                {"errors": [*errors, "JSONDecodeError"], "structural": True},
+            ) from None
+        try:
+            expansion = LlmExpansion.model_validate(data)
+        except ValidationError:
+            errors.append("ValidationError")
+            log.record("validate", "rejected", attempt=attempt, error="ValidationError")
             continue
         log.record("validate", "accepted", attempt=attempt)
         output = PreOutput(**expansion.model_dump(), meta=Meta(fingerprint=runtime))
         log.record("output", "returned", model=settings.model.name)
         return output
-    raise PreError(LLM_OUTPUT_INVALID, "model output was not valid after retry", {"errors": errors})
+    raise PreError(
+        LLM_OUTPUT_INVALID,
+        "model output was not valid after retry",
+        {"errors": errors, "structural": False},
+    )

@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "ControlNetRef": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ControlNetRef",
+      "type": "object"
+    },
+    "LoraRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "weight": {
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Weight",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "weight"
+      ],
+      "title": "LoraRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "camera": {
+      "title": "Camera",
+      "type": "string"
+    },
+    "color": {
+      "title": "Color",
+      "type": "string"
+    },
+    "composition": {
+      "title": "Composition",
+      "type": "string"
+    },
+    "controlnet": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ControlNetRef"
+      },
+      "title": "Controlnet",
+      "type": "array"
+    },
+    "lighting": {
+      "title": "Lighting",
+      "type": "string"
+    },
+    "lora": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/LoraRef"
+      },
+      "title": "Lora",
+      "type": "array"
+    },
+    "negative_prompt": {
+      "title": "Negative Prompt",
+      "type": "string"
+    },
+    "positive_prompt": {
+      "minLength": 1,
+      "title": "Positive Prompt",
+      "type": "string"
+    },
+    "style_presets": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Style Presets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "positive_prompt",
+    "negative_prompt",
+    "camera",
+    "lighting",
+    "color",
+    "composition"
+  ],
+  "title": "LlmExpansion",
+  "type": "object"
+}

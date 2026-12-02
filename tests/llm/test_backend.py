@@ -1,4 +1,5 @@
-"""Tests for the Ollama backend with a stubbed HTTP layer (US-PRE-BASE-S00, model_info US-PRE-E00-S07)."""
+"""Tests for the Ollama backend with a stubbed HTTP layer (US-PRE-BASE-S00, model_info
+US-PRE-E00-S07, decoding schema US-PRE-E00-S06)."""
 
 import io
 import json
@@ -10,6 +11,9 @@ from pre.constants import LLM_TIMEOUT, MODEL_INCOMPATIBLE
 from pre.errors import PreError
 from pre.llm import backend as backend_module
 from pre.llm.backend import ModelInfo, OllamaBackend
+from pre.llm.grammar import build_format
+
+SCHEMA = build_format()
 
 
 class Response(io.BytesIO):
@@ -36,13 +40,14 @@ def stub_urlopen(monkeypatch, reply=None, error=None):
 def test_generate_sends_chat_request_and_returns_content(monkeypatch, settings):
     sent = stub_urlopen(monkeypatch, {"message": {"content": "{}"}})
 
-    assert OllamaBackend(settings).generate("sys", "user") == "{}"
+    assert OllamaBackend(settings).generate("sys", "user", SCHEMA) == "{}"
 
     request, timeout = sent[0]
     body = json.loads(request.data)
     assert request.full_url == "http://127.0.0.1:11434/api/chat"
     assert body["model"] == "qwen3:14b"
-    assert (body["stream"], body["think"], body["format"]) == (False, False, "json")
+    assert (body["stream"], body["think"]) == (False, False)
+    assert body["format"] == SCHEMA
     assert body["options"] == settings.inference.as_ollama_options()
     assert timeout == 5
 
@@ -106,6 +111,15 @@ def test_transport_errors_mapped(monkeypatch, settings, error, code):
     stub_urlopen(monkeypatch, error=error)
 
     with pytest.raises(PreError) as caught:
-        OllamaBackend(settings).generate("sys", "user")
+        OllamaBackend(settings).generate("sys", "user", SCHEMA)
 
     assert caught.value.code == code
+
+
+def test_generate_refuses_empty_schema(monkeypatch, settings):
+    sent = stub_urlopen(monkeypatch, {"message": {"content": "{}"}})
+
+    with pytest.raises(ValueError):
+        OllamaBackend(settings).generate("sys", "user", {})
+
+    assert sent == []
