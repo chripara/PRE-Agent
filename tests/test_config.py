@@ -1,23 +1,43 @@
-# >>> STORY-GUIDE  US-PRE-E00-S08 - tests
-# Purpose:       Criterion tests for US-PRE-E00-S08.
-# Build:         One test per criterion; implement with the story.
-# Contract:      names state the behaviour.
-# Pattern:       pytest; fake backend fixture.
-# Collaborates:  see story-breakdown.md
-# Tests:         tests/test_config.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
+"""Tests for settings loading (US-PRE-BASE-S00; inference lock tests belong to US-PRE-E00-S08)."""
+
+from pathlib import Path
 
 import pytest
 
+from pre.config import load_settings
+from pre.constants import INVALID_INPUT
+from pre.errors import PreError
 
-@pytest.mark.skip(reason="US-PRE-E00-S08: not implemented")
-def test_inference_lock_loaded(): ...
+REPO = Path(__file__).resolve().parents[1]
+GOOD = """
+ollama: {base_url: "http://127.0.0.1:11434", timeout_s: 30}
+model: {name: "qwen3:14b"}
+prompts_path: prompts/system.yaml
+decision_log_path: null
+"""
 
 
-@pytest.mark.skip(reason="US-PRE-E00-S08: not implemented")
-def test_inference_lock_rejects_unknown_keys(): ...
+def test_project_config_loads():
+    settings = load_settings(REPO / "config" / "pre.yaml")
+
+    assert settings.model.name == "qwen3:14b"
+    assert settings.prompts_path == REPO / "prompts" / "system.yaml"
 
 
-@pytest.mark.skip(reason="US-PRE-E00-S08: not implemented")
-def test_lock_values_logged_per_run(): ...
+def test_relative_paths_resolved_against_config_folder(tmp_path):
+    (tmp_path / "pre.yaml").write_text(GOOD, encoding="utf-8")
+
+    settings = load_settings(tmp_path / "pre.yaml")
+
+    assert settings.prompts_path == (tmp_path / "prompts" / "system.yaml").resolve()
+    assert settings.decision_log_path is None
+
+
+@pytest.mark.parametrize("bad", [GOOD + "extra: 1\n", GOOD.replace("timeout_s: 30", "timeout: 30")])
+def test_unknown_or_missing_keys_rejected(tmp_path, bad):
+    (tmp_path / "pre.yaml").write_text(bad, encoding="utf-8")
+
+    with pytest.raises(PreError) as caught:
+        load_settings(tmp_path / "pre.yaml")
+
+    assert caught.value.code == INVALID_INPUT

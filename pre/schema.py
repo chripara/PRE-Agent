@@ -1,13 +1,10 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
-# Purpose:       Pydantic output contract returned to IMG.
-# Build:         PreOutput with prompt fields, lora/controlnet/style lists, meta, entities.
-# Contract:      PreOutput: positive_prompt, negative_prompt, camera, lighting, color, composition: str;
-#                lora: list[LoraRef(id, weight)], controlnet: list[ControlNetRef(type)], style_presets: list[str]; meta: Meta; entities: list[Provenance].
-# Pattern:       Pydantic v2 models; source for the grammar.
-# Collaborates:  pipeline.py, llm/grammar.py.
-# Tests:         tests/test_schema.py
-# Assumptions:   Q-17.
-# <<< STORY-GUIDE
+"""Request and output contracts.
+
+``RefineRequest`` is what a client sends. ``LlmExpansion`` is exactly what the model must
+write (later used as the decoding schema, US-PRE-E00-S06). ``PreOutput`` is what the engine
+returns: the expansion plus ``meta`` added by the engine. Field names follow
+docs/phase-0/data-model.md (Q-17).
+"""
 
 # >>> STORY-GUIDE  US-PRE-E00-S07 - Model & runtime integrity
 # Purpose:       Runtime fingerprint carried in output.
@@ -39,3 +36,56 @@
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Controls(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lora: list[str] = []
+    controlnet: list[str] = []
+    style_presets: list[str] = []
+    constraints: list[str] = []
+
+
+class RefineRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1)
+    ssa: dict[str, str] = {}
+    controls: Controls = Controls()
+
+
+class LoraRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    weight: float = Field(ge=0.0, le=2.0)
+
+
+class ControlNetRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+
+
+class LlmExpansion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    positive_prompt: str = Field(min_length=1)
+    negative_prompt: str
+    camera: str
+    lighting: str
+    color: str
+    composition: str
+    lora: list[LoraRef] = []
+    controlnet: list[ControlNetRef] = []
+    style_presets: list[str] = []
+
+
+class Meta(BaseModel):
+    model_name: str
+
+
+class PreOutput(LlmExpansion):
+    meta: Meta

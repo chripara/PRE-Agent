@@ -1,14 +1,13 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
-# Purpose:       One function that runs all steps in order.
-# Build:         run(request, settings, backend, log) -> PreOutput.
-#                Retry-once on validation failure, then LLM_OUTPUT_INVALID.
-# Contract:      run(request: Request, settings: Settings, backend: LlmBackend, log: DecisionLog) -> PreOutput.
-#                Request(text, ssa: dict[str,str], controls).
-# Pattern:       Orchestrator function, steps are plain calls (no chain classes).
-# Collaborates:  api.py (caller), every engine module.
-# Tests:         tests/test_pipeline.py
-# Assumptions:   Q-15, Q-17.
-# <<< STORY-GUIDE
+"""The refine pipeline: one function that runs every step in order.
+
+How it works:
+1. Start a decision-log run and load the system prompt.
+2. Render the request (text, SSA, controls) as the user message.
+3. Ask the backend for JSON; parse it and validate it as ``LlmExpansion``.
+4. On a parse or validation failure retry once, then fail with LLM_OUTPUT_INVALID.
+5. Add ``meta`` and return ``PreOutput``.
+Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
+"""
 
 # >>> STORY-GUIDE  US-PRE-E00-S06 - Grammar-constrained decoding
 # Purpose:       Retry only on semantic/validation failure.
@@ -80,6 +79,51 @@
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
+import json
 
-def run(request, settings, backend, log):
-    raise NotImplementedError("US-PRE-BASE-S00")
+from pydantic import ValidationError
+
+from pre.config import Settings
+from pre.constants import LLM_OUTPUT_INVALID
+from pre.decision_log import DecisionLog
+from pre.errors import PreError
+from pre.llm.backend import LlmBackend
+from pre.llm.prompts import load_system_prompt
+from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
+
+MAX_ATTEMPTS = 2
+
+
+def build_user_message(request: RefineRequest) -> str:
+    """Render the request as the user message (a JSON object with text, ssa and controls)."""
+    return json.dumps(request.model_dump(), ensure_ascii=False, sort_keys=True)
+
+
+def run(
+    request: RefineRequest, settings: Settings, backend: LlmBackend, log: DecisionLog
+) -> PreOutput:
+    """Refine one prompt.
+
+    Does: calls the backend (at most twice) and writes a decision-log record per step.
+    Takes: the validated request, settings, a backend and the decision log.
+    Returns: ``PreOutput`` with the model's expansion and ``meta``.
+    Fails with: LLM_OUTPUT_INVALID after two unusable replies; backend errors pass through.
+    """
+    log.start_run()
+    system = load_system_prompt(settings.prompts_path)
+    user = build_user_message(request)
+    log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
+    errors: list[str] = []
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        raw = backend.generate(system, user)
+        try:
+            expansion = LlmExpansion.model_validate(json.loads(raw))
+        except (json.JSONDecodeError, ValidationError) as exc:
+            errors.append(type(exc).__name__)
+            log.record("validate", "rejected", attempt=attempt, error=type(exc).__name__)
+            continue
+        log.record("validate", "accepted", attempt=attempt)
+        output = PreOutput(**expansion.model_dump(), meta=Meta(model_name=settings.model.name))
+        log.record("output", "returned", model=settings.model.name)
+        return output
+    raise PreError(LLM_OUTPUT_INVALID, "model output was not valid after retry", {"errors": errors})

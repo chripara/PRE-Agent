@@ -4,7 +4,9 @@
 A local HTTP service that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (default model `qwen3:14b`). Used by authors, technical directors, SREs and QA.
 
 ## What it does now
-Nothing implemented yet; see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
+- Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry on invalid output); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
+
+Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
 ## What it will do
 - Reproducible, pinned runtime: versioned prompts, model checksum and fingerprint, locked inference config, token budget (E00).
@@ -22,7 +24,7 @@ See [docs/phase-0/overview.md](docs/phase-0/overview.md).
 - Requirements: Python 3.11; for real inference an NVIDIA GPU (target RTX 5070 Ti, 16 GB) with a current driver, and Ollama running locally with `OLLAMA_NUM_PARALLEL=1` and `ollama pull qwen3:14b` (see [environment](docs/phase-0/environment.md)).
 - Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` .
 - Configure: `config/pre.yaml`.
-- Run: `uvicorn pre.api:app --host 127.0.0.1 --port 8080 --workers 1`, then `POST /v1/refine` with `{"text": "Zeus on Olympus at dawn"}` (not implemented yet; FastAPI pending approval).
+- Run: `uvicorn pre.api:create_default_app --factory --host 127.0.0.1 --port 8080 --workers 1` (config: `config/pre.yaml`, override with `PRE_CONFIG`), then `POST /v1/refine` with `{"text": "Zeus on Olympus at dawn"}`.
 - Test: `pytest` (real-model tests with Ollama running: `pytest -m model`). CI: `.github/workflows/ci.yml`. Lint: `ruff check . && ruff format --check . && mypy pre`.
 - Database migrations: none (no database).
 

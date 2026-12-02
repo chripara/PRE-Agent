@@ -1,19 +1,12 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - tests
-# Purpose:       Criterion tests for US-PRE-BASE-S00, US-PRE-E00-S07.
-# Build:         One test per criterion; implement with the story.
-# Contract:      names state the behaviour.
-# Pattern:       pytest; fake backend fixture.
-# Collaborates:  see story-breakdown.md
-# Tests:         tests/test_health.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
+"""Tests for the health report (US-PRE-BASE-S00)."""
 
-import pytest
+from pre.health import health
+from pre.llm.backend import FakeBackend
 
 
-@pytest.mark.skip(reason="US-PRE-BASE-S00: not implemented")
-def test_health_ok(): ...
-
-
-@pytest.mark.skip(reason="US-PRE-E00-S07: not implemented")
-def test_health_exposes_fingerprint(): ...
+def test_health_ok(settings):
+    assert health(settings, FakeBackend([], version="0.40.19")) == {
+        "status": "ok",
+        "model": "qwen3:14b",
+        "runtime_version": "0.40.19",
+    }

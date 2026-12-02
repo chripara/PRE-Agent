@@ -1,12 +1,5 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
-# Purpose:       Pinned engine settings.
-# Build:         paths: prompts, catalog, kb, banned_terms; n_ctx; reserved_output.
-# Contract:      YAML keys mirror Settings.
-# Pattern:       One config file.
-# Collaborates:  pre/config.py.
-# Tests:         tests/test_config.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
+# Engine settings (US-PRE-BASE-S00). Paths are relative to this file.
+# ollama: local Ollama server (environment.md); model: Ollama tag of the default model (A-23).
 
 # >>> STORY-GUIDE  US-PRE-E00-S08 - Inference configuration lock
 # Purpose:       Locked inference profile.
@@ -29,4 +22,10 @@
 # Assumptions:   Q-13.
 # <<< STORY-GUIDE
 
-{}
+ollama:
+  base_url: http://127.0.0.1:11434
+  timeout_s: 120
+model:
+  name: qwen3:14b
+prompts_path: ../prompts/system.yaml
+decision_log_path: ../logs/decisions.jsonl

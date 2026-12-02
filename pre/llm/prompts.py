@@ -1,3 +1,9 @@
+"""System prompt loading.
+
+``load_system_prompt`` reads the ``text`` field of ``prompts/system.yaml``. Versioning and
+the content-hash check are added by US-PRE-E00-S05 (see its guide below).
+"""
+
 # >>> STORY-GUIDE  US-PRE-E00-S05 - System-prompt / template versioning
 # Purpose:       Load versioned templates and refuse silent edits.
 # Build:         load_prompts(path) -> PromptSet(version, text, content_sha256).
@@ -28,6 +34,27 @@
 # Tests:         tests/concepts/test_grounding.py
 # Assumptions:   Q-12.
 # <<< STORY-GUIDE
+
+from pathlib import Path
+
+import yaml
+
+from pre.constants import INVALID_INPUT
+from pre.errors import PreError
+
+
+def load_system_prompt(path: Path) -> str:
+    """Return the system prompt text.
+
+    Takes: path to ``system.yaml``.
+    Returns: the non-empty ``text`` value.
+    Fails with: ``PreError(INVALID_INPUT)`` when the file has no non-empty ``text``.
+    """
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        raise PreError(INVALID_INPUT, f"no system prompt text in {path}")
+    return text
 
 
 def load_prompts(path):

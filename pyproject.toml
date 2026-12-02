@@ -1,12 +1,5 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
-# Purpose:       Project manifest with pinned runtime and libraries (environment.md).
-# Build:         Runtime deps approved (A-02, R4); add the console entry only if needed.
-# Contract:      Service start: `uvicorn pre.api:app --host 127.0.0.1 --port 8080 --workers 1`.
-# Pattern:       Single pyproject; extras for the LLM runtime and dev tools.
-# Collaborates:  environment.md, .python-version.
-# Tests:         pytest config below.
-# Assumptions:   Q-14 answered: Ollama via stdlib HTTP, no LLM package.
-# <<< STORY-GUIDE
+# Project manifest: pinned runtime and libraries (docs/phase-0/environment.md).
+# Start the service: uvicorn pre.api:create_default_app --factory --host 127.0.0.1 --port 8080 --workers 1
 
 [project]
 name = "pre"

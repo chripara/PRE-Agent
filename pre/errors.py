@@ -1,13 +1,26 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
-# Purpose:       Single structured exception for every failure the engine reports.
-# Build:         PreError(code, message, details) with to_dict() for JSON output.
-# Contract:      PreError(code: str, message: str, details: dict | None); to_dict() -> {'code','message','details'}.
-# Pattern:       One exception class, codes as data (architecture: Errors).
-# Collaborates:  raised everywhere; mapped to HTTP status in api.py (Q-30).
-# Tests:         tests/test_errors.py
-# Assumptions:   Q-17 (error JSON shape).
-# <<< STORY-GUIDE
+"""Structured error for every failure the engine reports.
+
+PreError carries one of the error codes from ``pre.constants`` plus a message and
+details. The HTTP layer (``pre.api``) maps the code to a status in one place.
+"""
+
+from typing import Any
 
 
 class PreError(Exception):
-    pass
+    """Engine failure with a stable error code.
+
+    Does: carries a code from ``pre.constants`` so callers and the HTTP layer can react.
+    Takes: code (an error code constant), message (human-readable), details (extra data).
+    Returns: n/a (exception).
+    """
+
+    def __init__(self, code: str, message: str, details: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.details = details or {}
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return ``{"code", "message", "details"}`` for JSON error bodies."""
+        return {"code": self.code, "message": self.message, "details": self.details}
