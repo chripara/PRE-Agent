@@ -58,15 +58,12 @@ def verify_model(model: ModelSettings, backend: LlmBackend) -> ModelInfo:
 
 
 def fingerprint(
-    model: ModelSettings,
-    backend: LlmBackend,
-    prompt_version: str | None = None,
-    seed: int | None = None,
+    model: ModelSettings, backend: LlmBackend, prompt_version: str, seed: int
 ) -> Fingerprint:
     """Verify the model and return the runtime fingerprint.
 
     Does: ``verify_model`` and one ``runtime_version`` call.
-    Takes: the configured model, the backend, and the prompt version and seed when known.
+    Takes: the configured model, the backend, the active prompt version and the locked seed.
     Returns: ``Fingerprint`` with the verified digest, quantization and runtime version.
     Fails with: the errors of ``verify_model`` and of the backend.
     """

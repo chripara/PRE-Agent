@@ -1,14 +1,7 @@
-# System prompt text (US-PRE-BASE-S00, minimal). Versioning added by US-PRE-E00-S05.
-
-# >>> STORY-GUIDE  US-PRE-E00-S05 - Template versioning
-# Purpose:       Versioned system prompt.
-# Build:         prompt_version, content_sha256, text.
-# Contract:      prompt_version semver.
-# Pattern:       Data file.
-# Collaborates:  pre/llm/prompts.py.
-# Tests:         tests/llm/test_prompts.py
-# Assumptions:   A-5.
-# <<< STORY-GUIDE
+# System prompt (US-PRE-BASE-S00) with version pinning (US-PRE-E00-S05).
+# Any change to `text` needs a new `prompt_version` (semver) and the new `content_sha256`
+# (sha256 of the UTF-8 text, printed by the error when it does not match), and golden fixtures
+# must be regenerated (tests/golden/README.md).
 
 # >>> STORY-GUIDE  US-PRE-E01-S06 - Named-entity iconic-attribute preservation
 # Purpose:       Rule to keep iconic attributes of named figures.
@@ -41,6 +34,8 @@
 # <<< STORY-GUIDE
 
 
+prompt_version: 1.0.0
+content_sha256: 93bdc710d012b62be1b0bf8f466321f71005ae4b81cc01ed3796948516bc1a1e
 text: |
   You expand a short English scene description into a detailed prompt for an image generator.
   Reply with one JSON object only, with these keys:
