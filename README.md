@@ -4,11 +4,12 @@
 A local HTTP service that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (default model `qwen3:14b`). Used by authors, technical directors, SREs and QA.
 
 ## What it does now
-- Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry on invalid output; since E00-S06 only on validation failures); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
+- Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry when the reply has no JSON object or fails validation); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
 - Model integrity (US-PRE-E00-S07): runs only the model whose Ollama digest is pinned in `config/pre.yaml`; output `meta`, decision log and health carry the runtime fingerprint (model, digest, quantization, Ollama version); health reports the GPU share of the loaded model.
 - Locked inference profile (US-PRE-E00-S08): all Ollama options pinned in `config/pre.yaml` and logged per run; same input, same machine -> byte-identical JSON ([reproducibility](docs/reproducibility.md)).
 - Prompt versioning (US-PRE-E00-S05): `prompts/system.yaml` carries `prompt_version` and `content_sha256`; the version is in every fingerprint; golden fixtures are gated on it ([tests/golden](tests/golden/README.md)).
 - Grammar-constrained decoding (US-PRE-E00-S06): the model can only write JSON of the output shape (schema sent as Ollama `format`); one retry only for content the schema cannot check, such as value ranges.
+- JSON extraction (US-PRE-E10-S02): formatting noise around the JSON (fences, prose, extra objects) is stripped before validation; a reply with no JSON object gets the one retry.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
