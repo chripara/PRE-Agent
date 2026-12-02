@@ -1,0 +1,44 @@
+# Data model
+
+> **Summary.** PRE has no database: all data lives in versioned YAML/JSON files and in the output JSON (Q-6).
+> Below: the file-based entities, their fields and relations, and the output contract.
+> Migration plan: not applicable; data-file versions (`*_version`) replace migrations.
+
+## Entities (ERD)
+```mermaid
+erDiagram
+  OUTPUT ||--|| FINGERPRINT : meta
+  OUTPUT ||--o{ PROVENANCE : entities
+  OUTPUT ||--o{ LORA_REF : lora
+  OUTPUT ||--o{ CONTROLNET_REF : controlnet
+  PROVENANCE }o--|| CONCEPT : canonical_id
+  KB ||--o{ CONCEPT : entries
+  CATALOG ||--o{ LORA_REF : validates
+  PROMPT_TEMPLATE ||--|| FINGERPRINT : prompt_version
+  GOLDEN_FIXTURE ||--|| FINGERPRINT : header
+```
+
+## Entities
+| Entity | Where | Key fields (type) | Story | Inferred? |
+|---|---|---|---|---|
+| OUTPUT | stdout / return value | positive_prompt (str), negative_prompt (str), camera, lighting, color, composition (str), lora[] , controlnet[], style_presets[] (list[str]), meta (Fingerprint + kb_version + model_tier), entities[] (Provenance) | BASE, E00-S05, E00-S07, E13-S05 | yes, v2 contract unknown (Q-17) |
+| FINGERPRINT | output.meta, log, health | model_name, model_sha256, quantization, llama_cpp_version, prompt_version, seed | E00-S07 | no |
+| PROVENANCE | output.entities[] | span, canonical_id or null, source (kb/model/user), confidence (float), kb_version, model_tier (0-2), seed | E13-S05 | no |
+| CONCEPT | data/kb/concepts.yaml | canonical_id (unique), aliases[] (unique across KB), category, is[], is_NOT[], confidence | E13-S01 | no |
+| KB | data/kb/concepts.yaml | kb_version (semver), entries[] | E13-S01 | no |
+| CATALOG | data/catalog.yaml | catalog_version, loras[{id}], controlnet_types[], style_presets[] | E07-S03 | partly |
+| PROMPT_TEMPLATE | prompts/system.yaml | prompt_version, content_sha256, text | E00-S05 | partly |
+| GOLDEN_FIXTURE | tests/golden/*.json | header {fingerprint, envelope_key, approved_by}, input, expected_output | E00-S05, E11-S02 | partly |
+| DECISION_RECORD | decision log JSONL | ts, run_id, step, decision, data{} | BASE | yes |
+| BANNED_TERMS | data/banned_terms.yaml | version, enabled (bool, default false), policy (remove/reject), terms[] | E12-S01 | partly |
+
+Constraints worth noting: unique `canonical_id` and aliases in the KB (load fails otherwise); `prompt_version` must change when `content_sha256` changes.
+
+## Views / queries skeleton
+| Name | Purpose | Columns | Source | Used by |
+|---|---|---|---|---|
+| `kb.alias_index` | alias -> canonical_id lookup | alias, canonical_id | KB | E13-S02 |
+| `catalog.valid_ids` | sets of valid resources | kind, id | CATALOG | E07-S03 |
+
+## Migration plan
+Not applicable: no database (Q-6). If Q-6 is answered "use SQLite", this section gets a tool (versioned SQL files `NNNN_<desc>.up/.down.sql` + `schema_migrations`) and a plan.
