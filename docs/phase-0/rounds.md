@@ -21,3 +21,9 @@
 - Documents changed: overview, story-breakdown (BASE, E00-S07, E11-S01, E11-S02), architecture, data-model (HTTP models), environment, assumptions-and-questions, coverage, presentation, rounds.
 - Skeleton changed: `pre/cli.py` -> `pre/api.py`; `tests/test_cli.py` -> `tests/test_api.py`; guides in health.py, pipeline.py, eval/golden.py, eval/harness.py; pyproject/.python-version/CI to Python 3.11; README.
 - New questions: Q-29..Q-31. Pending approval: A-02 (FastAPI, uvicorn, httpx).
+
+## Round 4 (final) - 2026-12-02
+- Answers applied: A-02 approved (fastapi, uvicorn; httpx dev); Q-29 localhost no auth; Q-30 plus 400/409/429/504/500; Q-31 strictly one request, concurrent -> 429.
+- Documents changed: overview, architecture, data-model, environment, assumptions-and-questions, coverage, presentation, rounds.
+- Skeleton changed: pyproject.toml, pre/api.py and pre/constants.py guides, tests/test_api.py.
+- New questions: none. User confirmed completion ("teleia... proxwra"); waiting for the user's merge of `blueprint/phase-0`.

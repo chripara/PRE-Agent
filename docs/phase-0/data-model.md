@@ -37,7 +37,7 @@ Constraints worth noting: unique `canonical_id` and aliases in the KB (load fail
 ## HTTP request/response models (R3)
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `POST /v1/refine` | `RefineRequest {text: str, ssa: dict[str,str] = {}, controls: {lora?, controlnet?, style_presets?, constraints?}}` | `PreOutput` | 422, 502, 503 |
+| `POST /v1/refine` | `RefineRequest {text: str, ssa: dict[str,str] = {}, controls: {lora?, controlnet?, style_presets?, constraints?}}` | `PreOutput` | 400, 422, 429, 502, 503, 504, 500 |
 | `GET /v1/health` | — | `{status, fingerprint, gpu_offload}` | 503 |
 | `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff}` | 409 header missing |
 | `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` | 409 |

@@ -85,7 +85,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Endpoints | `/v1/<noun>` or `/v1/<noun>/<verb>`, JSON in/out, versioned prefix | `POST /v1/refine` |
 | Naming | modules and functions `snake_case`, classes `PascalCase`, constants `UPPER_SNAKE`; error codes are the spec's strings | `resolve_concepts()`, `PreError`, `MODEL_INCOMPATIBLE` |
 | Structure | one module per responsibility; subpackage only for `llm`, `concepts`, `eval` | `pre/concepts/kb.py` |
-| Errors | raise `PreError(code, msg, details)`; `api.py` maps it once: INVALID_INPUT 422, RESOURCE_NOT_FOUND 422, MODEL_INCOMPATIBLE 503, LLM_OUTPUT_INVALID 502; body `{"error": {code, message, details}}` (Q-30) | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
+| Errors | raise `PreError(code, msg, details)`; `api.py` maps it once (`ERROR_STATUS`): 400 malformed JSON, 422 INVALID_INPUT / RESOURCE_NOT_FOUND, 409 golden conflict, 429 BUSY, 502 LLM_OUTPUT_INVALID, 503 MODEL_INCOMPATIBLE, 504 LLM_TIMEOUT, 500 INTERNAL; body `{"error": {code, message, details}}` (Q-30) | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
 | Data flow | steps take and return plain values or frozen dataclasses / Pydantic models; no global state; `Settings` and backend passed in | `extract_json(raw: str) -> dict` |
 | Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.n_threads` |
 | Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "dropped", id="cyberpunk_v9")` |
@@ -101,3 +101,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - R1: CLI + library, no HTTP (Q-5). YAML data, no DB (Q-6). Fake backend for tests. Walking skeleton story (Q-2).
 - R2: Ollama runtime via stdlib HTTP, default model qwen3:14b, single tier; llama-cpp-python removed (Q-14). Target RTX 5070 Ti on Windows (Q-3, Q-4). CI on GitHub Actions without a model (A-01).
 - R3: HTTP service only (FastAPI + uvicorn, pending A-02), bound to 127.0.0.1, one request at a time (single worker + lock) to keep Ollama deterministic; Python 3.11.
+- R4: A-02 approved (fastapi, uvicorn, httpx dev); strictly one request at a time, concurrent -> 429 (Q-31); extra status codes 400/409/429/504/500 (Q-30).

@@ -2,7 +2,7 @@
 
 > **Summary.** Target and development machine are the same: your Windows PC with an RTX 5070 Ti (Blackwell, 16 GB) (Q-3, Q-4, Q-22).
 > LLM runtime is a local **Ollama** server (Q-14), called over its local HTTP API with the Python standard library, so no new Python package is needed. Default model: `qwen3:14b` (Q4_K_M, about 9.3 GB) with thinking off.
-> Confirmed in round 3: Ollama 0.40.19, NVIDIA KMD 621.40 / CUDA UMD 13.5, Python 3.11.8. Pending: FastAPI + uvicorn approval (A-02).
+> Confirmed in round 3: Ollama 0.40.19, NVIDIA KMD 621.40 / CUDA UMD 13.5, Python 3.11.8. FastAPI + uvicorn approved (A-02).
 
 ## Commands run (read-only)
 - Round 1, on the agent's build machine (Linux): `python3 --version`, `uname -a`, `cat /etc/os-release`, `nproc`, `free -h`, `nvidia-smi`, `lscpu`, CPU flags, tool versions, `pip index versions`.
@@ -21,9 +21,9 @@
 |---|---|---|---|---|
 | Python | runtime | 3.11 (R3: target has 3.11.8; was 3.13) | no 3.12+ syntax (`type` statements, PEP 695 generics); all pinned libraries support 3.11 | Q-28 |
 | Ollama | local model server: structured output (`format` = JSON schema), seed, options, embeddings, model digest | 0.40.19 (installed) | NVIDIA driver supporting RTX 50 (570+): 621.40 OK | Q-14, Q-27 |
-| FastAPI | HTTP service, request validation, OpenAPI | 0.165.0 (pending A-02) | Pydantic 2 | PyPI; Q-5b |
-| uvicorn | ASGI server, single worker | 0.55.0 (pending A-02) | — | PyPI |
-| httpx | FastAPI TestClient in tests (dev) | 0.29.0 (pending A-02) | — | PyPI |
+| FastAPI | HTTP service, request validation, OpenAPI | 0.165.0 (approved A-02) | Pydantic 2 | PyPI; Q-5b |
+| uvicorn | ASGI server, single worker | 0.55.0 (approved A-02) | — | PyPI |
+| httpx | FastAPI TestClient in tests (dev) | 0.29.0 (approved A-02) | — | PyPI |
 | qwen3:14b (Q4_K_M) | default and only tier for now | digest pinned in `config/pre.yaml` after `ollama pull` | ~9.3 GB VRAM + KV cache; fits 16 GB with `num_ctx` 8192 (assumed) | user's model table; Q-25 |
 | pydantic | output contract, JSON schema passed to Ollama | 2.14.4 | — | PyPI |
 | PyYAML | data and config | 6.0.4 | — | PyPI |

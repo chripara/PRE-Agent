@@ -1,6 +1,6 @@
 # >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
 # Purpose:       Project manifest with pinned runtime and libraries (environment.md).
-# Build:         Add fastapi/uvicorn (and httpx in dev) after approval A-02.
+# Build:         Runtime deps approved (A-02, R4); add the console entry only if needed.
 # Contract:      Service start: `uvicorn pre.api:app --host 127.0.0.1 --port 8080 --workers 1`.
 # Pattern:       Single pyproject; extras for the LLM runtime and dev tools.
 # Collaborates:  environment.md, .python-version.
@@ -15,10 +15,12 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
   "pydantic==2.14.4",
   "pyyaml==6.0.4",
+  "fastapi==0.165.0",
+  "uvicorn==0.55.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1"]
+dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1", "httpx==0.29.0"]
 
 [build-system]
 requires = ["setuptools>=75"]

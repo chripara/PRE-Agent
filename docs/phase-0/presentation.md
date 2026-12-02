@@ -39,7 +39,7 @@ flowchart LR
 - The earlier v2 plan and code are not available to us; we build a minimal base first.
 - Exact results across different machines are not guaranteed; we define where they are.
 - One 16 GB graphics card runs one model at a time; bigger models for rare figures would need more hardware.
-- 3 open questions and 1 approval (web framework) for the project owner (round 3).
+- No open questions (round 4); plan confirmed.
 
 ## 7. Delivery order and milestones
 - M1 Base and runtime safety (base, E00, E10, E02, E07).

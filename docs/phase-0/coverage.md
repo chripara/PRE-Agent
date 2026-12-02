@@ -2,7 +2,7 @@
 
 > **Summary.** Every stated criterion maps to a work piece, a file and a test stub; every skeleton file maps to a story.
 > Unmapped: 2 items (catalog in prompt, LLM judge) are optional by the stories and deferred.
-> Re-run in round 3: all criteria still mapped; `cli.py` replaced by `api.py`.
+> Re-run in round 4: all criteria still mapped; no files added.
 
 ## Criterion -> work piece -> file -> test
 | Story | Criterion | Work piece | File | Test stub |

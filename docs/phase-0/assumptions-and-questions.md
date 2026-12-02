@@ -1,6 +1,6 @@
 # Assumptions and questions
 
-> **Summary.** Round 3: Q-5b..Q-28 answered; 3 new questions (Q-29..Q-31) and 1 pending approval (A-02 FastAPI). Earlier: Round 2: Q-1 to Q-21 answered (column "Your answer"); 7 new questions (Q-5b, Q-22 to Q-27, Q-28) mostly from the Ollama/GPU change.
+> **Summary.** Round 4: all questions answered, no pending approvals. Round 3: Q-5b..Q-28 answered; 3 new questions (Q-29..Q-31) and 1 pending approval (A-02 FastAPI). Earlier: Round 2: Q-1 to Q-21 answered (column "Your answer"); 7 new questions (Q-5b, Q-22 to Q-27, Q-28) mostly from the Ollama/GPU change.
 > Most important now: Q-23 (fingerprint fields), Q-24 (token counting), Q-27 (Ollama and driver versions on your PC).
 > A-01 approved and done (CI workflow). No pending approvals.
 
@@ -71,12 +71,12 @@
 ## New questions (round 3)
 | Q-id | Question | Context | Recommended answer | Your answer |
 |---|---|---|---|---|
-| Q-29 | Bind the service to `127.0.0.1:8080` with no authentication? | Local use only; golden approve changes the baseline | Yes, localhost only, no auth | |
-| Q-30 | Error status codes: INVALID_INPUT and RESOURCE_NOT_FOUND 422, LLM_OUTPUT_INVALID 502, MODEL_INCOMPATIBLE 503? | One mapping in `api.py` | Yes | |
-| Q-31 | Process one request at a time (single worker + lock) so Ollama stays repeatable? | Parallel requests break determinism (E00-S08) | Yes | |
+| Q-29 | Bind the service to `127.0.0.1:8080` with no authentication? | Local use only; golden approve changes the baseline | Yes, localhost only, no auth | Yes (R4) |
+| Q-30 | Error status codes: INVALID_INPUT and RESOURCE_NOT_FOUND 422, LLM_OUTPUT_INVALID 502, MODEL_INCOMPATIBLE 503? | One mapping in `api.py` | Yes | Yes; other known codes allowed -> added 400, 409, 429, 504, 500 (R4) |
+| Q-31 | Process one request at a time (single worker + lock) so Ollama stays repeatable? | Parallel requests break determinism (E00-S08) | Yes | Yes, strictly one -> concurrent request gets 429 (R4) |
 
 ## Pending approvals (answer once)
 | ID | What | Why | Proposal |
 |---|---|---|---|
 | A-01 | Create CI workflow `.github/workflows/ci.yml` | Stories need CI gates | **Approved (R2), created** |
-| A-02 | Add dependencies `fastapi==0.165.0`, `uvicorn==0.55.0` (runtime) and `httpx==0.29.0` (dev, for tests) | HTTP service only (Q-5b); none of them is in `environment.md` from round 2 | Approve; until then `pre/api.py` is a stub that imports nothing |
+| A-02 | Add dependencies `fastapi==0.165.0`, `uvicorn==0.55.0` (runtime) and `httpx==0.29.0` (dev, for tests) | HTTP service only (Q-5b); none of them is in `environment.md` from round 2 | **Approved (R4), added to pyproject.toml** |
