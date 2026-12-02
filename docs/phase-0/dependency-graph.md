@@ -60,7 +60,7 @@ graph LR
 | 1 | BASE-S00 | Walking skeleton | - | skeleton | no | in-review |
 | 2 | E00-S07 | Model integrity / fingerprint | BASE | foundation (fingerprint used by S05, E13-S05) | no | in-review |
 | 3 | E00-S08 | Inference config lock | BASE | foundation | yes | in-review |
-| 4 | E00-S05 | Prompt versioning | BASE, E00-S07 | foundation (prompts used by 4 stories) | no | todo |
+| 4 | E00-S05 | Prompt versioning | BASE, E00-S07 | foundation (prompts used by 4 stories) | no | in-review |
 | 5 | E00-S06 | Grammar-constrained decoding | BASE | foundation, risk | yes | todo |
 | 6 | E10-S02 | JSON extraction | E00-S06 | dependency | yes | todo |
 | 7 | E00-S09 | Token budget | BASE | foundation | yes | todo |
