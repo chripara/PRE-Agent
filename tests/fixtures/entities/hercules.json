@@ -1,0 +1,13 @@
+{
+  "input": "Hercules resting after a battle",
+  "must_contain": [
+    "hercules",
+    "lion skin|nemean pelt|nemean lion",
+    "club"
+  ],
+  "must_not_contain": [
+    "generic warrior"
+  ],
+  "fake_output": "{\"positive_prompt\": \"Hercules, muscular demigod wearing the Nemean lion skin, gripping his wooden club, resting on a rock after battle\", \"negative_prompt\": \"blurry, low detail\", \"camera\": \"medium shot\", \"lighting\": \"late afternoon sun\", \"color\": \"earthy browns and gold\", \"composition\": \"subject left of center\", \"lora\": [], \"controlnet\": [], \"style_presets\": []}",
+  "expect": "pass"
+}

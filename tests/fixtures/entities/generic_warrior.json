@@ -1,0 +1,14 @@
+{
+  "input": "Zeus on Mount Olympus at dawn",
+  "must_contain": [
+    "zeus",
+    "lightning|thunderbolt",
+    "beard",
+    "regal|olympian"
+  ],
+  "must_not_contain": [
+    "generic warrior"
+  ],
+  "fake_output": "{\"positive_prompt\": \"a generic warrior standing on a mountain at dawn\", \"negative_prompt\": \"blurry, low detail\", \"camera\": \"wide shot\", \"lighting\": \"dawn light\", \"color\": \"cool blue\", \"composition\": \"centered\", \"lora\": [], \"controlnet\": [], \"style_presets\": []}",
+  "expect": "fail"
+}
