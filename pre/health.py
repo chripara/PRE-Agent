@@ -1,34 +1,31 @@
 """Health report for ``GET /v1/health``.
 
-Asks the backend for its runtime version: if it answers, the engine is ready. The
-fingerprint and GPU offload are added by US-PRE-E00-S07 (guide below).
+The engine is ready when the runtime answers and the installed model is the pinned one;
+the report then carries the runtime fingerprint and the GPU share of the loaded model
+(US-PRE-E00-S07; below 1.0 the model spilled to CPU, which leaves the GPU reproducibility
+envelope, environment.md).
 """
-
-# >>> STORY-GUIDE  US-PRE-E00-S07 - Model & runtime integrity
-# Purpose:       Expose the runtime fingerprint in health.
-# Build:         Add fingerprint of the tier-0 model and gpu_offload (from Ollama /api/ps, expect 100% GPU) to the health dict.
-# Contract:      health(...)['fingerprint'] = Fingerprint dict.
-# Pattern:       Function.
-# Collaborates:  llm/integrity.py.
-# Tests:         tests/test_health.py::test_health_exposes_fingerprint
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 from typing import Any
 
 from pre.config import Settings
 from pre.llm.backend import LlmBackend
+from pre.llm.integrity import fingerprint
 
 
 def health(settings: Settings, backend: LlmBackend) -> dict[str, Any]:
     """Return the engine status.
 
-    Does: one call to the backend's ``runtime_version``.
-    Returns: ``{"status": "ok", "model": <tag>, "runtime_version": <version>}``.
-    Fails with: the backend's PreError (MODEL_INCOMPATIBLE when Ollama is down, LLM_TIMEOUT).
+    Does: verifies the pinned model, builds the fingerprint and reads the GPU share (three
+    backend calls).
+    Returns: ``{"status": "ok", "fingerprint": {model_name, model_sha256, quantization,
+    runtime, runtime_version, prompt_version, seed}, "gpu_offload": 0.0-1.0 or None}``
+    (``None`` until the model is loaded by a first request).
+    Fails with: MODEL_INCOMPATIBLE (Ollama down, model missing, digest not pinned or
+    different), LLM_TIMEOUT.
     """
     return {
         "status": "ok",
-        "model": settings.model.name,
-        "runtime_version": backend.runtime_version(),
+        "fingerprint": fingerprint(settings.model, backend).model_dump(),
+        "gpu_offload": backend.gpu_offload(settings.model.name),
     }

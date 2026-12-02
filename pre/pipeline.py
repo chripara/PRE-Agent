@@ -1,11 +1,12 @@
 """The refine pipeline: one function that runs every step in order.
 
 How it works:
-1. Start a decision-log run and load the system prompt.
-2. Render the request (text, SSA, controls) as the user message.
+1. Start a decision-log run; verify the model and log the runtime fingerprint (a rejected
+   model is logged with expected/actual digest and stops the run before any generation).
+2. Load the system prompt and render the request (text, SSA, controls) as the user message.
 3. Ask the backend for JSON; parse it and validate it as ``LlmExpansion``.
 4. On a parse or validation failure retry once, then fail with LLM_OUTPUT_INVALID.
-5. Add ``meta`` and return ``PreOutput``.
+5. Add ``meta`` (the fingerprint) and return ``PreOutput``.
 Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
 """
 
@@ -88,6 +89,7 @@ from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.llm.backend import LlmBackend
+from pre.llm.integrity import fingerprint
 from pre.llm.prompts import load_system_prompt
 from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
 
@@ -107,9 +109,17 @@ def run(
     Does: calls the backend (at most twice) and writes a decision-log record per step.
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
-    Fails with: LLM_OUTPUT_INVALID after two unusable replies; backend errors pass through.
+    Fails with: MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID
+    after two unusable replies; backend errors pass through.
     """
     log.start_run()
+    try:
+        # TODO(US-PRE-E00-S05, US-PRE-E00-S08): pass prompt_version and seed.
+        runtime = fingerprint(settings.model, backend)
+    except PreError as exc:
+        log.record("integrity", "rejected", reason=exc.message, **exc.details)
+        raise
+    log.record("integrity", "verified", **runtime.model_dump())
     system = load_system_prompt(settings.prompts_path)
     user = build_user_message(request)
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
@@ -123,7 +133,7 @@ def run(
             log.record("validate", "rejected", attempt=attempt, error=type(exc).__name__)
             continue
         log.record("validate", "accepted", attempt=attempt)
-        output = PreOutput(**expansion.model_dump(), meta=Meta(model_name=settings.model.name))
+        output = PreOutput(**expansion.model_dump(), meta=Meta(fingerprint=runtime))
         log.record("output", "returned", model=settings.model.name)
         return output
     raise PreError(LLM_OUTPUT_INVALID, "model output was not valid after retry", {"errors": errors})

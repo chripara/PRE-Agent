@@ -1,4 +1,4 @@
-"""Tests for the HTTP layer (US-PRE-BASE-S00)."""
+"""Tests for the HTTP layer (US-PRE-BASE-S00, fingerprint US-PRE-E00-S07)."""
 
 import threading
 
@@ -9,7 +9,7 @@ from pre.api import create_app
 from pre.constants import MODEL_INCOMPATIBLE
 from pre.errors import PreError
 from pre.llm.backend import FakeBackend
-from tests.conftest import VALID_REPLY
+from tests.conftest import MODELS, VALID_REPLY
 
 
 def client_for(settings, log, backend) -> TestClient:
@@ -17,12 +17,12 @@ def client_for(settings, log, backend) -> TestClient:
 
 
 def test_refine_returns_output_json(settings, log):
-    response = client_for(settings, log, FakeBackend([VALID_REPLY])).post(
+    response = client_for(settings, log, FakeBackend([VALID_REPLY], models=MODELS)).post(
         "/v1/refine", json={"text": "a fox"}
     )
 
     assert response.status_code == 200
-    assert response.json()["meta"] == {"model_name": "qwen3:14b"}
+    assert response.json()["meta"]["fingerprint"]["model_name"] == "qwen3:14b"
 
 
 @pytest.mark.parametrize(
@@ -34,14 +34,16 @@ def test_refine_returns_output_json(settings, log):
     ],
 )
 def test_pre_error_mapped_to_status_and_error_body(settings, log, replies, body, status, code):
-    response = client_for(settings, log, FakeBackend(replies)).post("/v1/refine", json=body)
+    response = client_for(settings, log, FakeBackend(replies, models=MODELS)).post(
+        "/v1/refine", json=body
+    )
 
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
 
 
 def test_malformed_json_returns_400(settings, log):
-    response = client_for(settings, log, FakeBackend([])).post(
+    response = client_for(settings, log, FakeBackend([], models=MODELS)).post(
         "/v1/refine", content=b"{not json", headers={"Content-Type": "application/json"}
     )
 
@@ -50,13 +52,16 @@ def test_malformed_json_returns_400(settings, log):
 
 
 def test_health_endpoint(settings, log):
-    response = client_for(settings, log, FakeBackend([], version="0.40.19")).get("/v1/health")
+    response = client_for(settings, log, FakeBackend([], version="0.40.19", models=MODELS)).get(
+        "/v1/health"
+    )
 
-    assert response.json() == {"status": "ok", "model": "qwen3:14b", "runtime_version": "0.40.19"}
+    assert response.json()["status"] == "ok"
+    assert response.json()["fingerprint"]["runtime_version"] == "0.40.19"
 
 
 class DownBackend(FakeBackend):
-    def runtime_version(self) -> str:
+    def model_info(self, name):
         raise PreError(MODEL_INCOMPATIBLE, "Ollama is not reachable")
 
 
@@ -69,7 +74,7 @@ def test_health_returns_503_when_ollama_down(settings, log):
 
 class BlockingBackend(FakeBackend):
     def __init__(self) -> None:
-        super().__init__([VALID_REPLY])
+        super().__init__([VALID_REPLY], models=MODELS)
         self.entered = threading.Event()
         self.release = threading.Event()
 

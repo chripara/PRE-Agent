@@ -115,8 +115,10 @@ def create_app(settings: Settings, backend: LlmBackend, log: DecisionLog) -> Fas
     def health() -> dict[str, Any]:
         """Report readiness.
 
-        Method/path: ``GET /v1/health``. Response 200: ``{"status", "model", "runtime_version"}``.
-        Status codes: 429 BUSY, 503 MODEL_INCOMPATIBLE (Ollama down), 504 LLM_TIMEOUT.
+        Method/path: ``GET /v1/health``. Response 200:
+        ``{"status": "ok", "fingerprint": {...}, "gpu_offload": 1.0}``.
+        Status codes: 429 BUSY, 503 MODEL_INCOMPATIBLE (Ollama down, model missing or not the
+        pinned digest), 504 LLM_TIMEOUT.
         """
         result: dict[str, Any] = exclusive(lambda: health_module.health(settings, backend))
         return result

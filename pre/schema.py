@@ -2,19 +2,10 @@
 
 ``RefineRequest`` is what a client sends. ``LlmExpansion`` is exactly what the model must
 write (later used as the decoding schema, US-PRE-E00-S06). ``PreOutput`` is what the engine
-returns: the expansion plus ``meta`` added by the engine. Field names follow
-docs/phase-0/data-model.md (Q-17).
+returns: the expansion plus ``meta`` added by the engine. ``Fingerprint`` is the runtime
+fingerprint carried in ``meta``, the decision log and health (US-PRE-E00-S07, Q-23). Field
+names follow docs/phase-0/data-model.md (Q-17).
 """
-
-# >>> STORY-GUIDE  US-PRE-E00-S07 - Model & runtime integrity
-# Purpose:       Runtime fingerprint carried in output.
-# Build:         Fingerprint model.
-# Contract:      Fingerprint: model_name, model_sha256 (Ollama digest), quantization, runtime ('ollama'), runtime_version, prompt_version, seed (Q-23).
-# Pattern:       Pydantic model nested in Meta.
-# Collaborates:  llm/integrity.py, health.py.
-# Tests:         tests/llm/test_integrity.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E00-S05 - System-prompt versioning
 # Purpose:       prompt_version visible in output.
@@ -83,8 +74,24 @@ class LlmExpansion(BaseModel):
     style_presets: list[str] = []
 
 
-class Meta(BaseModel):
+class Fingerprint(BaseModel):
+    """Everything needed to tell whether two outputs came from the same model and runtime.
+
+    ``model_sha256`` is the Ollama model digest; ``runtime`` is always ``ollama``.
+    ``prompt_version`` and ``seed`` stay ``None`` until US-PRE-E00-S05 and US-PRE-E00-S08.
+    """
+
     model_name: str
+    model_sha256: str
+    quantization: str
+    runtime: str
+    runtime_version: str
+    prompt_version: str | None = None
+    seed: int | None = None
+
+
+class Meta(BaseModel):
+    fingerprint: Fingerprint
 
 
 class PreOutput(LlmExpansion):
