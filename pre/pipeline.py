@@ -7,10 +7,10 @@ How it works:
    generation); log the locked inference profile used for this run.
 3. Render the request (text, SSA, controls) as the user message.
 4. Ask the backend for JSON constrained to the ``LlmExpansion`` schema (US-PRE-E00-S06);
-   parse it and validate it.
-5. A reply that is not JSON at all fails at once with LLM_OUTPUT_INVALID: under the grammar
-   that is a runtime defect, and asking again would not fix it. A reply that parses but
-   fails validation (what the grammar cannot express, e.g. a value range) is retried once.
+   extract the first JSON object from the reply, ignoring formatting noise (US-PRE-E10-S02;
+   more than one object is logged, the first wins), and validate it.
+5. A reply with no JSON object, or one that fails validation (what the grammar cannot
+   express, e.g. a value range), is retried once; then LLM_OUTPUT_INVALID.
 6. Add ``meta`` (the fingerprint) and return ``PreOutput``.
 Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
 """
@@ -85,6 +85,7 @@ from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.llm.backend import LlmBackend
+from pre.llm.extract import extract_json
 from pre.llm.grammar import build_format
 from pre.llm.integrity import fingerprint
 from pre.llm.prompts import load_prompts
@@ -108,9 +109,9 @@ def run(
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
     Fails with: INVALID_INPUT when the prompt file was edited without a new hash;
-    MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID for a reply
-    that is not JSON (no retry) or after two replies that fail validation (``details``:
-    errors, structural); backend errors pass through.
+    MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
+    replies without a JSON object or failing validation (``details``: errors per attempt,
+    structural = at least one reply had no JSON object); backend errors pass through.
     """
     log.start_run()
     prompts = load_prompts(settings.prompts_path)
@@ -131,14 +132,13 @@ def run(
     for attempt in range(1, MAX_ATTEMPTS + 1):
         raw = backend.generate(system, user, schema)
         try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            log.record("validate", "rejected", attempt=attempt, error="JSONDecodeError")
-            raise PreError(
-                LLM_OUTPUT_INVALID,
-                "model output is not JSON despite the decoding schema",
-                {"errors": [*errors, "JSONDecodeError"], "structural": True},
-            ) from None
+            data, objects = extract_json(raw)
+        except PreError:
+            errors.append("NoJsonObject")
+            log.record("validate", "rejected", attempt=attempt, error="NoJsonObject")
+            continue
+        if objects > 1:
+            log.record("extract", "first_object_wins", attempt=attempt, objects=objects)
         try:
             expansion = LlmExpansion.model_validate(data)
         except ValidationError:
@@ -152,5 +152,5 @@ def run(
     raise PreError(
         LLM_OUTPUT_INVALID,
         "model output was not valid after retry",
-        {"errors": errors, "structural": False},
+        {"errors": errors, "structural": "NoJsonObject" in errors},
     )
