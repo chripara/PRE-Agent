@@ -89,7 +89,7 @@ def test_user_text_overflow_invalid_input():
 def test_same_parts_same_message():
     assert FULL.user_message() == FULL.user_message()
     assert ContextParts(system=SYSTEM, text="x").user_message() == (
-        '{"controls": {}, "ssa": {}, "text": "x"}'
+        '<<<USER_DATA>>>\n{"controls": {}, "ssa": {}, "text": "x"}\n<<<END_USER_DATA>>>'
     )
 
 

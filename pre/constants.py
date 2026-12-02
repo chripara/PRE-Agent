@@ -2,19 +2,11 @@
 
 The first four codes come from the stories; BUSY, LLM_TIMEOUT and INTERNAL were added
 in Phase 0 round 4 (Q-30). ``ERROR_STATUS`` is the single code-to-status table used by
-``pre.api``.
+``pre.api``. ``DATA_OPEN``/``DATA_CLOSE`` and ``INJECTION_PATTERNS`` are used by
+``pre.sanitize`` and ``pre.llm.prompts`` (US-PRE-E02-S04, A-11).
 """
 
-# >>> STORY-GUIDE  US-PRE-E02-S04 - Prompt-injection resistance
-# Purpose:       Delimiters and known injection patterns used by sanitize and prompts.
-# Build:         DATA_OPEN/DATA_CLOSE delimiter strings.
-#                INJECTION_PATTERNS: list of compiled regexes (instruction override, role swap, JSON escape, fence).
-# Contract:      DATA_OPEN = '<<<USER_DATA>>>', DATA_CLOSE = '<<<END_USER_DATA>>>' (examples).
-# Pattern:       Constants module.
-# Collaborates:  sanitize.py, llm/prompts.py.
-# Tests:         tests/test_sanitize.py
-# Assumptions:   A-11; Q-18.
-# <<< STORY-GUIDE
+import re
 
 INVALID_INPUT = "INVALID_INPUT"
 RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND"
@@ -32,4 +24,24 @@ ERROR_STATUS: dict[str, int] = {
     LLM_OUTPUT_INVALID: 502,
     MODEL_INCOMPATIBLE: 503,
     LLM_TIMEOUT: 504,
+}
+
+# User data is sent to the model between these markers (US-PRE-E02-S04); the system prompt
+# says everything between them is scene description only.
+DATA_OPEN = "<<<USER_DATA>>>"
+DATA_CLOSE = "<<<END_USER_DATA>>>"
+
+# Phrases that try to give the model instructions. Matches are quoted, not removed (Q-18).
+INJECTION_PATTERNS: dict[str, re.Pattern[str]] = {
+    "instruction_override": re.compile(
+        r"\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}?"
+        r"\b(?:instructions?|rules?|prompts?|guidelines?)\b",
+        re.IGNORECASE,
+    ),
+    "role_swap": re.compile(
+        r"\b(?:you are now|from now on you|act as|pretend to be)\b"
+        r"|^\s*(?:system|assistant|developer)\s*:",
+        re.IGNORECASE | re.MULTILINE,
+    ),
+    "json_escape": re.compile(r'"\s*\}|\{\s*"[a-z_]+"\s*:', re.IGNORECASE),
 }

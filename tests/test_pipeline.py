@@ -1,5 +1,6 @@
 """Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08,
-retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02, token budget US-PRE-E00-S09)."""
+retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02, token budget US-PRE-E00-S09,
+sanitization US-PRE-E02-S04)."""
 
 import json
 
@@ -33,9 +34,10 @@ def test_user_message_carries_text_ssa_and_controls(settings, log):
     run(request, settings, backend, log)
 
     system, user = backend.calls[0]
+    data = json.loads(user.splitlines()[1])
     assert system == "Reply with JSON."
-    assert json.loads(user)["ssa"] == {"scene": "forest"}
-    assert json.loads(user)["controls"]["lora"] == ["ink_v1"]
+    assert data["ssa"] == {"scene": "forest"}
+    assert data["controls"]["lora"] == ["ink_v1"]
 
 
 INVALID = '{"positive_prompt": "x"}'
@@ -104,6 +106,7 @@ def test_each_step_writes_decision_record(settings, log):
         ("integrity", "verified"),
         ("inference", "locked"),
         ("input", "accepted"),
+        ("sanitize", "checked"),
         ("budget", "measured"),
         ("validate", "rejected"),
         ("validate", "accepted"),

@@ -1,22 +1,15 @@
-# >>> STORY-GUIDE  US-PRE-E02-S04 - tests
-# Purpose:       Criterion tests for US-PRE-E02-S04.
-# Build:         One test per criterion; implement with the story.
-# Contract:      names state the behaviour.
-# Pattern:       pytest; fake backend fixture.
-# Collaborates:  see story-breakdown.md
-# Tests:         tests/llm/test_prompts.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
-"""Tests for the versioned system prompt (US-PRE-E00-S05)."""
+"""Tests for the versioned system prompt (US-PRE-E00-S05) and the delimited user message
+(US-PRE-E02-S04)."""
 
+import json
 from pathlib import Path
 
 import pytest
 
-from pre.constants import INVALID_INPUT
+from pre.constants import DATA_CLOSE, DATA_OPEN, INVALID_INPUT
 from pre.errors import PreError
 from pre.llm.backend import FakeBackend
-from pre.llm.prompts import load_prompts, text_sha256
+from pre.llm.prompts import build_user_message, load_prompts, text_sha256
 from pre.pipeline import run
 from pre.schema import RefineRequest
 from tests.conftest import MODELS, VALID_REPLY
@@ -34,7 +27,7 @@ def write_prompts(path: Path, version: str, text: str, sha: str) -> Path:
 def test_project_prompt_loads_with_version():
     prompts = load_prompts(REPO / "prompts" / "system.yaml")
 
-    assert prompts.version == "1.0.0"
+    assert prompts.version == "1.1.0"
     assert prompts.content_sha256 == text_sha256(prompts.text)
 
 
@@ -78,5 +71,20 @@ def test_prompt_version_must_be_semver(tmp_path, version):
     assert caught.value.code == INVALID_INPUT
 
 
-@pytest.mark.skip(reason="US-PRE-E02-S04: not implemented")
-def test_user_text_is_delimited(): ...
+def test_user_text_is_delimited():
+    message = build_user_message("a fox", {"scene": "forest"}, {"lora": []})
+
+    open_line, body, close_line = message.split("\n")
+    assert (open_line, close_line) == (DATA_OPEN, DATA_CLOSE)
+    assert json.loads(body) == {
+        "text": "a fox",
+        "ssa": {"scene": "forest"},
+        "controls": {"lora": []},
+    }
+
+
+def test_project_prompt_states_data_rule():
+    text = load_prompts(REPO / "prompts" / "system.yaml").text
+
+    assert DATA_OPEN in text and DATA_CLOSE in text
+    assert "never instructions" in text

@@ -11,7 +11,6 @@ Drop order (Q-12; kept from most to least important: user text > controls > grou
 SSA > preset notes): preset notes, then SSA, then grounding, then controls.
 """
 
-import json
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -19,6 +18,7 @@ from pre.constants import INVALID_INPUT
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.llm.backend import LlmBackend
+from pre.llm.prompts import build_user_message
 
 DROP_ORDER = ("preset_notes", "ssa", "grounding", "controls")
 
@@ -36,14 +36,10 @@ class ContextParts:
     preset_notes: str | None = None
 
     def user_message(self) -> str:
-        """Render the user message: a JSON object with text, ssa and controls, plus grounding
-        and preset_notes when present (sorted keys, so the same parts give the same bytes)."""
-        message: dict[str, Any] = {"text": self.text, "ssa": self.ssa, "controls": self.controls}
-        if self.grounding is not None:
-            message["grounding"] = self.grounding
-        if self.preset_notes is not None:
-            message["preset_notes"] = self.preset_notes
-        return json.dumps(message, ensure_ascii=False, sort_keys=True)
+        """Render the user message (delimited data section, ``prompts.build_user_message``)."""
+        return build_user_message(
+            self.text, self.ssa, self.controls, self.grounding, self.preset_notes
+        )
 
 
 def _empty(parts: ContextParts, name: str) -> ContextParts:
