@@ -13,6 +13,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Token budget (US-PRE-E00-S09): the context is measured before inference; optional parts (preset notes, SSA, grounding, controls) are dropped in that order when it does not fit; a text that alone is too long gets 422 `INVALID_INPUT` (`context_overflow`). Each request costs one extra dry call to Ollama for the count.
 - Injection resistance (US-PRE-E02-S04): user text and SSA are sanitized and sent as a delimited data section that the system prompt treats as scene description only; findings are logged.
 - Catalog grounding (US-PRE-E07-S03): LoRAs, ControlNet types and style presets the model suggests are kept only if they are in `data/catalog.yaml` (others dropped and logged); a resource requested in `controls` that is not in the catalog gets 422 `RESOURCE_NOT_FOUND`. The catalog ids are placeholders until the real list is supplied (Q-32).
+- Named figures (US-PRE-E01-S06): the system prompt tells the model to keep a named character, deity or known figure with its iconic attributes (weapons, appearance, powers) instead of a generic stand-in; checked by entity fixtures.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
