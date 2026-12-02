@@ -46,7 +46,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
 | pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE) |
 | pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint) |
-| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest) |
+| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock) |
 | pre/errors.py | errors | PreError | BASE | yes | real |
 | pre/constants.py | constants | error codes + HTTP status, delimiters, injection patterns | BASE, E02-S04 | yes | real (BASE) |
 | pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | real |
@@ -54,7 +54,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | stub |
 | pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
 | pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
-| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload |
+| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload; (E00-S08): locked options |
 | pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | stub |
 | pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | real (E00-S07) |
 | pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (BASE): load_system_prompt |
@@ -73,10 +73,10 @@ docs/                phase-0/, run-log/, reproducibility.md
 | data/catalog.yaml | data | valid resources | E07-S03 | no | stub |
 | data/banned_terms.yaml | data | guardrail list | E12-S01 | no | stub |
 | data/kb/concepts.yaml | data | KB entries | E13-S01 | no | stub |
-| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest) |
+| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: inference) |
 | eval/baseline.json | data | quality baseline | E11-S01 | no | stub |
 | .github/workflows/ci.yml | CI | ruff, mypy, pytest on push/PR | E00-S06, E11-S01, E11-S03 | yes | real (A-01) |
-| docs/reproducibility.md | doc | determinism profile, envelope | E00-S08, E11-S03 | yes | stub |
+| docs/reproducibility.md | doc | determinism profile, envelope | E00-S08, E11-S03 | yes | real (E00-S08: locked profile); envelope stub |
 | tests/** | tests | one stub per criterion | all | - | stub |
 
 ## Conventions
@@ -87,7 +87,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Structure | one module per responsibility; subpackage only for `llm`, `concepts`, `eval` | `pre/concepts/kb.py` |
 | Errors | raise `PreError(code, msg, details)`; `api.py` maps it once (`ERROR_STATUS`): 400 malformed JSON, 422 INVALID_INPUT / RESOURCE_NOT_FOUND, 409 golden conflict, 429 BUSY, 502 LLM_OUTPUT_INVALID, 503 MODEL_INCOMPATIBLE, 504 LLM_TIMEOUT, 500 INTERNAL; body `{"error": {code, message, details}}` (Q-30) | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
 | Data flow | steps take and return plain values or frozen dataclasses / Pydantic models; no global state; `Settings` and backend passed in | `extract_json(raw: str) -> dict` |
-| Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.n_threads` |
+| Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.num_thread` |
 | Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "dropped", id="cyberpunk_v9")` |
 | Lint | ruff check + ruff format + mypy strict; E501 ignored because guide blocks are long comments (R1) | `ruff check .` |
 | Tests | `tests/<mirror>/test_<module>.py`; test names state behaviour; fake backend fixture; real model only with `-m model` | `test_unknown_lora_is_dropped` |
@@ -104,3 +104,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - R4: A-02 approved (fastapi, uvicorn, httpx dev); strictly one request at a time, concurrent -> 429 (Q-31); extra status codes 400/409/429/504/500 (Q-30).
 - BASE-S00: (1) `LlmExpansion` (what the model writes) split from `PreOutput` (adds `meta`), so the E00-S06 schema covers only model-written fields. (2) uvicorn factory `pre.api:create_default_app` instead of a module-level app (no work at import). (3) BASE uses a minimal `load_system_prompt`; E00-S05 adds versioning.
 - E00-S07: the pinned digest lives in `model.digest` (not `tiers.0`; the tier table is E13-S04's). `meta` = `{fingerprint}` (replaces BASE's `meta.model_name`). The pipeline verifies the model on every run before generation (one `/api/tags` + one `/api/version` call), no caching. `prompt_version` and `seed` are null until E00-S05 / E00-S08.
+- E00-S08: `InferenceLock` uses Ollama option names (`num_thread`, `num_batch`, ...); `think` is a request field, the rest go in `options`. Logged with `dataclasses.asdict` (no `as_log_dict`). Values are an assumed profile for the target PC (num_thread 8, seed 42, greedy: temperature 0, top_k 1, top_p 1.0, repeat_penalty 1.0).
