@@ -1,0 +1,11 @@
+# >>> STORY-GUIDE  US-PRE-E13-S01 - Concept KB
+# Purpose:       Versioned KB.
+# Build:         kb_version, entries (zeus, hercules as first examples).
+# Contract:      fields per data-model.md.
+# Pattern:       Data.
+# Collaborates:  pre/concepts/kb.py.
+# Tests:         tests/concepts/test_kb.py
+# Assumptions:   A-18.
+# <<< STORY-GUIDE
+
+{}

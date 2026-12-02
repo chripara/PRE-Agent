@@ -1,0 +1,104 @@
+# Architecture
+
+> **Summary.** One Python package `pre`, one linear pipeline, one function per step; data in versioned YAML files.
+> The LLM is a local Ollama server behind a three-method protocol, so everything is testable without a model (round 2).
+> Conventions below are fixed for every story.
+
+## Flow
+See the diagram in `overview.md`. Order inside `pipeline.run()`: sanitize -> resolve -> tier -> build prompt (+grounding, budget) -> generate (grammar, locked config) -> extract -> validate -> catalog -> guardrail -> provenance -> output.
+
+## Patterns per area
+| Area | Pattern | Reason | Rejected alternative |
+|---|---|---|---|
+| Entry (controllers) | FastAPI app in `api.py`, thin handlers: validate request model, call `pipeline.run` / health / golden, return model. One exception handler maps `PreError` codes to HTTP status (R3) | Your answer Q-5b; Pydantic models already exist | stdlib `http.server` (no validation, no OpenAPI; more code); CLI (dropped) |
+| Services | One orchestrator function `pipeline.run()` calling step functions in order | Readable, one place for the order | Chain-of-responsibility classes (pass-through layers) |
+| Engines | Plain modules with pure functions (`sanitize`, `extract`, `budget`, `resolver`, `tiering`, `catalog`, `guardrail`) | Deterministic, easy to test | Plugin/strategy registry |
+| LLM access | `LlmBackend` Protocol (`generate`, `count_tokens`, `embed`) with `OllamaBackend` (stdlib HTTP to `127.0.0.1:11434`) and `FakeBackend` | Tests without model; one real adapter; no client library (Q-14) | `ollama` Python package or httpx (new dependency for a few HTTP calls) |
+| Repositories | Loader functions returning frozen dataclasses (`load_kb`, `load_catalog`, `load_prompts`) | Files, not a database | Repository classes |
+| Schemas | Pydantic v2 models in `schema.py` (output contract) | Grammar is derived from them (E00-S06) | dataclasses + manual validation |
+| Constants | `constants.py` (error codes, injection patterns, delimiters) | One place | Scattered literals |
+| Helpers | None up front; add inside the module that needs it | Avoid a grab-bag `utils` | `utils.py` |
+| Configuration | `config/pre.yaml` loaded once into a frozen `Settings` dataclass | Pinned values logged per run (E00-S08) | Env vars per setting |
+| Errors | One `PreError(code, message, details)` exception; codes in `constants.py` | Structured output errors | Exception class per code |
+| Logging | `decision_log.record(step, decision, **data)` writing JSONL | Stories ask for "decisions logged" | stdlib logging with free text |
+| Tests | pytest, mirror of `pre/`, fake backend fixture in `tests/conftest.py`, opt-in `@pytest.mark.model` for real-model tests | Deterministic, offline | — |
+
+## Folder tree
+```
+pre/                 package
+  api.py pipeline.py schema.py config.py errors.py constants.py decision_log.py health.py
+  sanitize.py catalog.py guardrail.py
+  llm/               backend.py grammar.py integrity.py prompts.py budget.py extract.py
+  concepts/          kb.py resolver.py grounding.py tiering.py
+  eval/              rubric.py harness.py envelope.py golden.py entity_check.py
+prompts/system.yaml  versioned prompt templates
+data/                catalog.yaml banned_terms.yaml kb/concepts.yaml
+config/pre.yaml      pinned settings
+eval/baseline.json   pinned quality baseline
+tests/               mirror of pre/ + fixtures/ + golden/
+docs/                phase-0/, run-log/, reproducibility.md
+.github/workflows/   ci.yml
+```
+
+## Skeleton manifest
+| Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
+|---|---|---|---|---|---|
+| pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | stub |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | stub |
+| pre/schema.py | schema | output contract, Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | stub |
+| pre/config.py | config | Settings, InferenceLock | BASE, E00-S08, E13-S04, E12-S01 | yes | stub |
+| pre/errors.py | errors | PreError | BASE | yes | stub |
+| pre/constants.py | constants | error codes, delimiters, injection patterns | BASE, E02-S04 | yes | stub |
+| pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | stub |
+| pre/health.py | entry | health report with fingerprint | BASE, E00-S07 | no | stub |
+| pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | stub |
+| pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
+| pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
+| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S08 | yes | stub |
+| pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | stub |
+| pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | stub |
+| pre/llm/prompts.py | repo | load/verify templates, build context | E00-S05, E02-S04, E01-S06, E13-S03 | yes | stub |
+| pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | stub |
+| pre/llm/extract.py | engine | JSON extraction | E10-S02 | no | stub |
+| pre/concepts/kb.py | repo | load KB | E13-S01, E13-S02, E11-S04 | yes | stub |
+| pre/concepts/resolver.py | engine | spans -> concepts | E13-S02 | no | stub |
+| pre/concepts/grounding.py | engine | grounding block text | E13-S03 | no | stub |
+| pre/concepts/tiering.py | engine | tier router | E13-S04 | no | stub |
+| pre/eval/rubric.py | engine | rubric checks | E11-S01 | no | stub |
+| pre/eval/harness.py | service | run fixtures, score, compare baseline | E11-S01, E11-S03 | no | stub |
+| pre/eval/envelope.py | engine | envelope key | E11-S03, E11-S02 | no | stub |
+| pre/eval/golden.py | service | regenerate, diff, approve | E11-S02 | no | stub |
+| pre/eval/entity_check.py | engine | is / is_NOT check | E11-S04 | no | stub |
+| prompts/system.yaml | data | system prompt + version | E00-S05, E01-S06, E02-S04, E13-S03 | yes | stub |
+| data/catalog.yaml | data | valid resources | E07-S03 | no | stub |
+| data/banned_terms.yaml | data | guardrail list | E12-S01 | no | stub |
+| data/kb/concepts.yaml | data | KB entries | E13-S01 | no | stub |
+| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | stub |
+| eval/baseline.json | data | quality baseline | E11-S01 | no | stub |
+| .github/workflows/ci.yml | CI | ruff, mypy, pytest on push/PR | E00-S06, E11-S01, E11-S03 | yes | real (A-01) |
+| docs/reproducibility.md | doc | determinism profile, envelope | E00-S08, E11-S03 | yes | stub |
+| tests/** | tests | one stub per criterion | all | - | stub |
+
+## Conventions
+| Area | Convention | Example |
+|---|---|---|
+| Endpoints | `/v1/<noun>` or `/v1/<noun>/<verb>`, JSON in/out, versioned prefix | `POST /v1/refine` |
+| Naming | modules and functions `snake_case`, classes `PascalCase`, constants `UPPER_SNAKE`; error codes are the spec's strings | `resolve_concepts()`, `PreError`, `MODEL_INCOMPATIBLE` |
+| Structure | one module per responsibility; subpackage only for `llm`, `concepts`, `eval` | `pre/concepts/kb.py` |
+| Errors | raise `PreError(code, msg, details)`; `api.py` maps it once (`ERROR_STATUS`): 400 malformed JSON, 422 INVALID_INPUT / RESOURCE_NOT_FOUND, 409 golden conflict, 429 BUSY, 502 LLM_OUTPUT_INVALID, 503 MODEL_INCOMPATIBLE, 504 LLM_TIMEOUT, 500 INTERNAL; body `{"error": {code, message, details}}` (Q-30) | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
+| Data flow | steps take and return plain values or frozen dataclasses / Pydantic models; no global state; `Settings` and backend passed in | `extract_json(raw: str) -> dict` |
+| Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.n_threads` |
+| Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "dropped", id="cyberpunk_v9")` |
+| Lint | ruff check + ruff format + mypy strict; E501 ignored because guide blocks are long comments (R1) | `ruff check .` |
+| Tests | `tests/<mirror>/test_<module>.py`; test names state behaviour; fake backend fixture; real model only with `-m model` | `test_unknown_lora_is_dropped` |
+| Docstrings | Google style; headers per comment guide | — |
+| Versions | data files carry `*_version` (semver) at top | `prompt_version: 1.0.0` |
+
+## Deliberate duplications
+- `catalog.py` and `guardrail.py` both match terms against lists; kept separate (different rules and owners).
+
+## Decisions log
+- R1: CLI + library, no HTTP (Q-5). YAML data, no DB (Q-6). Fake backend for tests. Walking skeleton story (Q-2).
+- R2: Ollama runtime via stdlib HTTP, default model qwen3:14b, single tier; llama-cpp-python removed (Q-14). Target RTX 5070 Ti on Windows (Q-3, Q-4). CI on GitHub Actions without a model (A-01).
+- R3: HTTP service only (FastAPI + uvicorn, pending A-02), bound to 127.0.0.1, one request at a time (single worker + lock) to keep Ollama deterministic; Python 3.11.
+- R4: A-02 approved (fastapi, uvicorn, httpx dev); strictly one request at a time, concurrent -> 429 (Q-31); extra status codes 400/409/429/504/500 (Q-30).

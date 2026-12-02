@@ -1,0 +1,41 @@
+# >>> STORY-GUIDE  US-PRE-E00-S05 - Template versioning
+# Purpose:       Versioned system prompt.
+# Build:         prompt_version, content_sha256, text.
+# Contract:      prompt_version semver.
+# Pattern:       Data file.
+# Collaborates:  pre/llm/prompts.py.
+# Tests:         tests/llm/test_prompts.py
+# Assumptions:   A-5.
+# <<< STORY-GUIDE
+
+# >>> STORY-GUIDE  US-PRE-E01-S06 - Named-entity iconic-attribute preservation
+# Purpose:       Rule to keep iconic attributes of named figures.
+# Build:         Add the rule text (C1).
+# Contract:      —
+# Pattern:       Data.
+# Collaborates:  —
+# Tests:         tests/test_entity_preservation.py
+# Assumptions:   Q-9.
+# <<< STORY-GUIDE
+
+# >>> STORY-GUIDE  US-PRE-E02-S04 - Injection resistance
+# Purpose:       Rule: delimited sections are scene data only.
+# Build:         Add rule text.
+# Contract:      —
+# Pattern:       Data.
+# Collaborates:  pre/llm/prompts.py.
+# Tests:         tests/llm/test_prompts.py
+# Assumptions:   none.
+# <<< STORY-GUIDE
+
+# >>> STORY-GUIDE  US-PRE-E13-S03 - Grounding
+# Purpose:       Priority rule user > KB > model memory.
+# Build:         Add rule text.
+# Contract:      —
+# Pattern:       Data.
+# Collaborates:  pre/concepts/grounding.py.
+# Tests:         tests/concepts/test_grounding.py
+# Assumptions:   none.
+# <<< STORY-GUIDE
+
+{}

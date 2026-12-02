@@ -1,0 +1,11 @@
+# >>> STORY-GUIDE  US-PRE-E07-S03 - Catalog grounding
+# Purpose:       Versioned list of valid resources.
+# Build:         catalog_version, loras, controlnet_types, style_presets.
+# Contract:      —
+# Pattern:       Data.
+# Collaborates:  pre/catalog.py.
+# Tests:         tests/test_catalog.py
+# Assumptions:   needs real catalog from TD.
+# <<< STORY-GUIDE
+
+{}
