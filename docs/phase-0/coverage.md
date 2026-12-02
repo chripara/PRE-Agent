@@ -2,7 +2,7 @@
 
 > **Summary.** Every stated criterion maps to a work piece, a file and a test stub; every skeleton file maps to a story.
 > Unmapped: 2 items (catalog in prompt, LLM judge) are optional by the stories and deferred.
-> Re-run each round.
+> Re-run in round 2: all criteria still mapped; 1 file added (CI).
 
 ## Criterion -> work piece -> file -> test
 | Story | Criterion | Work piece | File | Test stub |
@@ -12,10 +12,10 @@
 | E00-S05 | C2 | reproducibility key | schema.py (Fingerprint) | tests/llm/test_prompts.py::test_reproducibility_key_fields |
 | E00-S05 | C3, Ci1 | content hash vs version | llm/prompts.py | tests/llm/test_prompts.py::test_changed_template_requires_bump |
 | E00-S05 | C4 | golden header gate | tests/golden/ | tests/test_golden_gate.py |
-| E00-S06 | C1-C2 | grammar from schema | llm/grammar.py, llm/backend.py | tests/llm/test_grammar.py |
+| E00-S06 | C1-C2 | JSON schema as Ollama `format` (R2) | llm/grammar.py, llm/backend.py | tests/llm/test_grammar.py |
 | E00-S06 | C3 | retry only semantic | pipeline.py | tests/test_pipeline.py::test_retry_only_on_validation_error |
 | E00-S06 | C4, Ci1 | drift check | llm/grammar.py | tests/llm/test_grammar.py::test_grammar_matches_schema |
-| E00-S07 | C1, Ci1, Ci2 | sha check | llm/integrity.py | tests/llm/test_integrity.py |
+| E00-S07 | C1, Ci1, Ci2 | Ollama digest check (R2) | llm/integrity.py | tests/llm/test_integrity.py |
 | E00-S07 | C2 | fingerprint in output/log | schema.py, pipeline.py | tests/llm/test_integrity.py::test_fingerprint_recorded |
 | E00-S07 | C3 | health | health.py | tests/test_health.py |
 | E00-S08 | C1, Ci1 | inference lock | config.py, config/pre.yaml | tests/test_config.py |
@@ -46,4 +46,4 @@ See the skeleton manifest in `architecture.md` (every file lists its stories).
 ## Unmapped
 - E07-S03 C3 (optional catalog in prompt): deferred (A-12).
 - E11-S01 C2 optional LLM judge: deferred (Q-21).
-- CI parts of E00-S06 C4, E11-S01 C3, E11-S03 C3: wait for approval A-01.
+- CI parts of E00-S06 C4, E11-S01 C3: covered by `.github/workflows/ci.yml` (A-01). E11-S03 C3 cross-envelope CI: only one GPU envelope exists; in-envelope hash test runs locally (`-m model`), not in CI.

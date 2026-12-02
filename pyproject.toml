@@ -5,7 +5,7 @@
 # Pattern:       Single pyproject; extras for the LLM runtime and dev tools.
 # Collaborates:  environment.md, .python-version.
 # Tests:         pytest config below.
-# Assumptions:   Q-14 (llama-cpp build).
+# Assumptions:   Q-14 answered: Ollama via stdlib HTTP, no LLM package.
 # <<< STORY-GUIDE
 
 [project]
@@ -18,7 +18,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-llm = ["llama-cpp-python==0.3.38"]
 dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1"]
 
 [build-system]
@@ -30,7 +29,7 @@ include = ["pre*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["model: needs a real GGUF model (opt-in with -m model)"]
+markers = ["model: needs a running Ollama with the pinned model (opt-in with -m model)"]
 addopts = "-m 'not model'"
 
 [tool.ruff]

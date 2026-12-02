@@ -1,6 +1,6 @@
 # >>> STORY-GUIDE  US-PRE-E11-S03 - Reproducibility-envelope definition
 # Purpose:       Single definition of the reproducibility envelope.
-# Build:         envelope_key(fingerprint, inference_lock, hardware_class) -> str.
+# Build:         envelope_key(fingerprint, inference_lock, hardware_class) -> str; hardware_class e.g. 'rtx5070ti-16g/driver-x/ollama-y' (A-15).
 # Contract:      Same key -> hash equality expected.
 # Pattern:       Pure function.
 # Collaborates:  eval/golden.py, eval/harness.py.

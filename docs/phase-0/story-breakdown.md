@@ -2,7 +2,7 @@
 
 > **Summary.** One section per story: understanding, criteria (C1.. stated, Ci.. inferred), work pieces and files, assumptions, gaps.
 > All 20 stories have stated criteria; inferred items fill what the missing v2 baseline would have defined.
-> `US-PRE-BASE-S00` is a proposed walking-skeleton story (Q-2), not in the backlog.
+> `US-PRE-BASE-S00` is the walking-skeleton story (Q-2 accepted), not in the backlog. Round 2: runtime is Ollama (Q-14).
 
 Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 
@@ -30,26 +30,28 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Understanding | Build a JSON-schema/GBNF grammar from the Pydantic output model and pass it to the sampler on every call, so output is always structurally valid. |
 | Criteria | C1 grammar derived from model, supplied every call. C2 only contract-shaped JSON possible. C3 retry-once only for semantic failures; `LLM_OUTPUT_INVALID` ~0 on fixtures. C4 CI regenerates grammar; drift fails. Ci1 grammar file checked in (`pre/llm/output.gbnf`) with a test comparing to fresh generation. |
 | Work -> files | `pre/llm/grammar.py`, `pre/llm/backend.py`, `pre/pipeline.py` (retry path), `tests/llm/test_grammar.py` |
-| Assumptions | A-6 use llama-cpp `LlamaGrammar.from_json_schema` on `Model.model_json_schema()`; drift check is a pytest test CI runs |
+| Assumptions | A-6 (R2) pass `PreOutput.model_json_schema()` as Ollama `format` on every call; Ollama turns it into a grammar. Drift check = pytest comparing a checked-in schema snapshot, run in CI (A-01 approved) |
+| Difference from story | Story names GBNF / llama-cpp JSON-schema; with Ollama (Q-14) the schema goes through `format`. Same guarantee, different mechanism |
 | Gaps | C3 rate target needs a fixture set and a real model; fake backend cannot prove it (Q-13) |
 
 ## US-PRE-E00-S07 - Model & runtime integrity / version pinning
 | | |
 |---|---|
-| Understanding | Hash the GGUF on load, compare with expected; record full runtime fingerprint in output, log and health. |
-| Criteria | C1 SHA-256 vs config or sidecar `.sha256`; mismatch -> `MODEL_INCOMPATIBLE` with expected/actual logged. C2 output + log record model_name, model_sha256, quantization, llama_cpp_version, prompt_version, seed. C3 health exposes fingerprint. Ci1 hash computed in chunks (GGUF files are GBs). Ci2 missing expected hash -> `MODEL_INCOMPATIBLE` (fail closed). |
+| Understanding | Check the model's digest on load against the pinned value; record the full runtime fingerprint in output, log and health. |
+| Criteria | C1 (R2) Ollama model digest (sha256) vs `config/pre.yaml`; mismatch -> `MODEL_INCOMPATIBLE` with expected/actual logged. C2 output + log record model_name, model_sha256, quantization, runtime, runtime_version, prompt_version, seed (Q-23). C3 health exposes fingerprint. Ci1 model not pulled -> `MODEL_INCOMPATIBLE`. Ci2 missing expected digest -> `MODEL_INCOMPATIBLE` (fail closed, Q-13 answered). |
+| Difference from story | No GGUF file or `.sha256` sidecar with Ollama; Ollama stores blobs by sha256 and reports the digest. `llama_cpp_version` replaced by `runtime_version` (Q-23) |
 | Work -> files | `pre/llm/integrity.py`, `pre/schema.py` (`Fingerprint`), `pre/health.py`, `tests/llm/test_integrity.py` |
-| Assumptions | A-7 quantization read from config, not parsed from the file (Q-13); Ci2 fail-closed (Q-13) |
+| Assumptions | A-7 (R2) quantization from Ollama `show` (`details.quantization_level`) |
 | Gaps | Health endpoint is v2 E00-S01, missing (Q-5) |
 
 ## US-PRE-E00-S08 - Deterministic inference configuration lock
 | | |
 |---|---|
-| Understanding | Pin threads, batch, rope, sampler settings in config; log them per run; document float non-determinism; prove 20 identical runs. |
+| Understanding | Pin Ollama options (num_thread, num_batch, num_ctx, num_gpu, seed, temperature 0, top_k, top_p, repeat_penalty) and server setting `OLLAMA_NUM_PARALLEL=1`; log per run; document GPU float non-determinism; prove 20 identical runs. |
 | Criteria | C1 values pinned in config and logged per run. C2 documentation of multi-thread non-determinism and supported profile. C3 20 runs -> byte-identical JSON. Ci1 config loader rejects unknown or missing inference keys. |
 | Work -> files | `pre/config.py` (`InferenceLock`), `config/pre.yaml`, `docs/reproducibility.md`, `tests/test_config.py`, `tests/test_repeatability.py` |
 | Assumptions | A-8 C3 runs with the fake backend in unit tests and with a real model in an opt-in marker `@pytest.mark.model` (Q-13) |
-| Gaps | — |
+| Gaps | Rope parameters are not Ollama request options (fixed by the model); recorded as pinned by the model digest (A-21) |
 
 ## US-PRE-E00-S09 - Context-window / token-budget management
 | | |
@@ -57,8 +59,8 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Understanding | Count tokens of all context parts before inference; reduce deterministically when over `n_ctx`; fail fast if user text alone does not fit. |
 | Criteria | C1 total = system + SSA + user + reserved output computed first. C2 reduction order: keep user text, then controls, then SSA, then preset notes; never cut system prompt. C3 user text alone too big -> `INVALID_INPUT` (context overflow). Ci1 each reduction logged. |
 | Work -> files | `pre/llm/budget.py`, `tests/llm/test_budget.py` |
-| Assumptions | A-9 tokenizer from the backend (`count_tokens`), fake backend counts words |
-| Gaps | Grounding block (E13-S03) missing from the priority order (Q-12) |
+| Assumptions | A-9 (R2) `OllamaBackend.count_tokens` = dry call with `num_predict: 0`, reads `prompt_eval_count` (Q-24); fake backend counts words |
+| Gaps | Resolved: order user text > controls > grounding > SSA > preset notes (Q-12) |
 
 ## US-PRE-E01-S06 - Named-entity iconic-attribute preservation
 | | |
@@ -76,7 +78,7 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Criteria | C1 delimited data sections + system rule. C2 sanitization neutralizes known patterns and control sequences. C3 adversarial suite (override, role-swap, JSON-escape, fence) -> contract kept, logged. C4 grammar is backstop. |
 | Work -> files | `pre/sanitize.py`, `prompts/system.yaml` (data rule), `pre/llm/prompts.py` (delimiters), `tests/test_sanitize.py`, `tests/fixtures/adversarial/` |
 | Assumptions | A-11 pattern list as YAML constants in `pre/constants.py` |
-| Gaps | "neutralize" is vague: escape vs remove (Q-18) |
+| Gaps | Resolved: escape, keep the text, log (Q-18) |
 
 ## US-PRE-E07-S03 - Hallucinated-resource validation
 | | |
@@ -120,8 +122,8 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Understanding | Define envelope key; hash equality only inside one envelope; semantic checks across envelopes. |
 | Criteria | C1 documented envelope tuple. C2 cross-envelope = rubric + schema. C3 CI runs hash test in one envelope, semantic across. Ci1 `envelope_key()` function. |
 | Work -> files | `docs/reproducibility.md`, `pre/eval/envelope.py`, `tests/eval/test_envelope.py` |
-| Assumptions | A-15 hardware class = CPU arch + build flags string from config |
-| Gaps | CI with GPU vs CPU needs runners that may not exist (Q-4, approval A-01) |
+| Assumptions | A-15 (R2) hardware class = GPU name + VRAM + driver + Ollama version, e.g. `rtx5070ti-16g/ollama-x.y` |
+| Gaps | R2: CI has no GPU and no Ollama, so CI runs the fake-backend tests; hash test inside the GPU envelope runs locally with `-m model` |
 
 ## US-PRE-E11-S04 - Entity-interpretation correctness eval
 | | |
@@ -129,8 +131,8 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Understanding | For KB-resolved entities, `is` attributes must appear and `is_NOT` must be absent. |
 | Criteria | C1 is/is_NOT check. C2 name alone fails. C3 failure -> retry or tier escalation, logged. C4 offline against versioned KB. |
 | Work -> files | `pre/eval/entity_check.py`, `tests/eval/test_entity_check.py` |
-| Assumptions | A-16 "attributes appear" = at least one `is` term matched (Q-19) |
-| Gaps | How many `is` attributes must appear is not said (Q-19) |
+| Assumptions | A-16 (R2, agent's decision on Q-19) at least 2 `is` attributes present (all, if the entry has fewer than 2) and no `is_NOT` |
+| Gaps | Resolved by Q-19 decision |
 
 ## US-PRE-E12-S01 - Deterministic output content guardrail
 | | |
@@ -156,7 +158,7 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Understanding | Find entity spans in the input and map them to KB ids before the LLM; confidence; unknown spans. |
 | Criteria | C1 extraction + exact/alias match + embedding fallback. C2 confidence; `unknown`. C3 deterministic, before LLM, logged. |
 | Work -> files | `pre/concepts/resolver.py`, `tests/concepts/test_resolver.py` |
-| Assumptions | A-19 gazetteer + capitalized-span detection instead of an NER model (Q-7); embedding fallback through the LLM backend, off without an embedding model (Q-8) |
+| Assumptions | A-19 gazetteer + capitalized spans (Q-7 yes); embedding fallback through Ollama `/api/embed`, off until an embedding model is configured (Q-8 yes, Q-26) |
 | Gaps | "NER" would need a new library (Q-7) |
 
 ## US-PRE-E13-S03 - Authoritative grounding block
@@ -174,7 +176,7 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Understanding | Pure function from resolutions to tier 0/1/2; fall back if one model. |
 | Criteria | C1 router rules. C2 pure function, tier and model recorded. C3 single-model fallback logged. |
 | Work -> files | `pre/concepts/tiering.py`, `config/pre.yaml` (tiers), `tests/concepts/test_tiering.py` |
-| Assumptions | A-20 thresholds high >= 0.9, partial >= 0.6 (Q-20) |
+| Assumptions | A-20 thresholds 0.9 / 0.6 (Q-20 yes). R2: only Tier 0 configured (`qwen3:14b`); tiers 1/2 empty, so escalation is logged as unavailable (Q-25) |
 | Gaps | "thin/partial entry" undefined (Q-20) |
 
 ## US-PRE-E13-S05 - Concept provenance & KB versioning in output

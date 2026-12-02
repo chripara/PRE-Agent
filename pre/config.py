@@ -10,19 +10,20 @@
 
 # >>> STORY-GUIDE  US-PRE-E00-S08 - Deterministic inference configuration lock
 # Purpose:       Pin inference parameters and expose them for logging.
-# Build:         InferenceLock: n_threads, n_batch, rope_freq_base, rope_freq_scale, temperature=0, top_k, top_p, repeat_penalty, seed.
+# Build:         InferenceLock (Ollama options): num_thread, num_batch, num_ctx, num_gpu, seed, temperature=0, top_k, top_p, repeat_penalty; think=False.
+#                as_ollama_options() -> dict sent with every request.
 #                as_log_dict() for the per-run decision record.
 # Contract:      InferenceLock (frozen); missing or extra keys rejected.
 # Pattern:       Frozen dataclass inside Settings.
 # Collaborates:  llm/backend.py, pipeline.py.
 # Tests:         tests/test_config.py::test_inference_lock_rejects_unknown_keys
-# Assumptions:   Q-4.
+# Assumptions:   A-21 (rope fixed by model), A-23.
 # <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E13-S04 - Confidence-based model tiering
 # Purpose:       Tier -> model path table.
 # Build:         tiers: {0: ModelSpec, 1: ModelSpec | None, 2: ModelSpec | None}.
-# Contract:      ModelSpec(name, path, quantization, sha256).
+# Contract:      ModelSpec(name: Ollama tag e.g. 'qwen3:14b', digest: expected sha256 digest). Tier 0 only for now (Q-25).
 # Pattern:       Part of Settings.
 # Collaborates:  concepts/tiering.py, llm/backend.py.
 # Tests:         tests/concepts/test_tiering.py

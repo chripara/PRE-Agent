@@ -1,7 +1,7 @@
 # Prompt Refinement Engine (PRE)
 
 ## What it is
-An offline engine that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM (GGUF via llama-cpp). Used by authors, technical directors, SREs and QA.
+An offline engine that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (default model `qwen3:14b`). Used by authors, technical directors, SREs and QA.
 
 ## What it does now
 Nothing implemented yet; see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
@@ -19,11 +19,11 @@ See [docs/phase-0/overview.md](docs/phase-0/overview.md).
 `cli` -> `pipeline.run()` -> sanitize -> resolve concepts -> tier -> build prompt -> LLM (grammar) -> extract -> validate -> catalog -> guardrail -> output. Details: [architecture](docs/phase-0/architecture.md), [data model](docs/phase-0/data-model.md).
 
 ## Getting started
-- Requirements: Python 3.13; for real inference a C/C++ toolchain + CMake (llama-cpp-python build) and GGUF model files (see [environment](docs/phase-0/environment.md)).
-- Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` (add `,llm` for real inference).
+- Requirements: Python 3.13; for real inference an NVIDIA GPU (target RTX 5070 Ti, 16 GB) with a current driver, and Ollama running locally with `OLLAMA_NUM_PARALLEL=1` and `ollama pull qwen3:14b` (see [environment](docs/phase-0/environment.md)).
+- Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` .
 - Configure: `config/pre.yaml`.
 - Run: `pre run "Zeus on Olympus at dawn"` (not implemented yet).
-- Test: `pytest` (real-model tests: `pytest -m model`). Lint: `ruff check . && ruff format --check . && mypy pre`.
+- Test: `pytest` (real-model tests with Ollama running: `pytest -m model`). CI: `.github/workflows/ci.yml`. Lint: `ruff check . && ruff format --check . && mypy pre`.
 - Database migrations: none (no database).
 
 ## Project layout

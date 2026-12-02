@@ -12,7 +12,7 @@
 # >>> STORY-GUIDE  US-PRE-E00-S07 - Model & runtime integrity
 # Purpose:       Runtime fingerprint carried in output.
 # Build:         Fingerprint model.
-# Contract:      Fingerprint: model_name, model_sha256, quantization, llama_cpp_version, prompt_version, seed.
+# Contract:      Fingerprint: model_name, model_sha256 (Ollama digest), quantization, runtime ('ollama'), runtime_version, prompt_version, seed (Q-23).
 # Pattern:       Pydantic model nested in Meta.
 # Collaborates:  llm/integrity.py, health.py.
 # Tests:         tests/llm/test_integrity.py

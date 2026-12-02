@@ -2,7 +2,7 @@
 
 > **Summary.** What v2.1 adds to the prompt engine, what it needs from other teams, and the delivery order.
 > Non-technical; content comes from the stories and the plan. Inferred points are marked *(inferred)*.
-> Round 1 draft.
+> Round 2: runs on one local PC with an NVIDIA RTX 5070 Ti using the free Ollama model server.
 
 ## 1. What we are building and why
 - The engine turns a short English description into a detailed instruction for the image generator.
@@ -31,15 +31,15 @@ flowchart LR
 
 ## 5. What we need from other teams
 - Product/TD: the catalog of approved styles and add-ons; first knowledge-base entries *(inferred)*.
-- Operations: where the engine runs and on what hardware; which model files are approved.
+- Operations: keep the Ollama server and graphics driver up to date on the PC; approve the model (`qwen3:14b`).
 - Brand/safety: banned-term list and policy (remove or reject).
 - Engineering leads: approval to set up automated checks (CI).
 
 ## 6. Risks and open points
 - The earlier v2 plan and code are not available to us; we build a minimal base first.
 - Exact results across different machines are not guaranteed; we define where they are.
-- Larger models may be needed for unknown figures (hardware cost).
-- 21 open questions to the project owner.
+- One 16 GB graphics card runs one model at a time; bigger models for rare figures would need more hardware.
+- 8 open questions to the project owner (round 2).
 
 ## 7. Delivery order and milestones
 - M1 Base and runtime safety (base, E00, E10, E02, E07).

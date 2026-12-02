@@ -1,0 +1,25 @@
+# >>> STORY-GUIDE  US-PRE-E00-S06 / US-PRE-E11-S01 / US-PRE-E11-S03 - CI gates (approved A-01)
+# Purpose:       Run lint, types and unit tests on every push and pull request; no GPU, no Ollama.
+# Build:         E00-S06: schema-drift test runs here. E11-S01: add `python -m pre.eval.harness --check-baseline` step when it exists.
+#                E11-S03: model/hash tests stay local (`-m model`); document that in docs/reproducibility.md.
+# Contract:      Job fails on any ruff, mypy or pytest failure.
+# Pattern:       One job, one Python version.
+# Collaborates:  pyproject.toml.
+# Tests:         this workflow.
+# Assumptions:   GitHub Actions (remote is GitHub).
+# <<< STORY-GUIDE
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q

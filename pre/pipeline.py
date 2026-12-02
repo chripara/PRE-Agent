@@ -12,7 +12,7 @@
 
 # >>> STORY-GUIDE  US-PRE-E00-S06 - Grammar-constrained decoding
 # Purpose:       Retry only on semantic/validation failure.
-# Build:         Call generate with build_grammar().
+# Build:         Call generate with build_format().
 # Contract:      —
 # Pattern:       Step in run().
 # Collaborates:  llm/grammar.py.

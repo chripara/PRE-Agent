@@ -1,34 +1,37 @@
 # Environment
 
-> **Summary.** Development facts come from read-only queries on the build machine (listed below); the target is unknown (Q-3).
-> Runtime: Python 3.13; llama-cpp-python 0.3.38 CPU build as an optional extra so tests run without it.
-> Main risk: llama-cpp-python compiles from source on many platforms (needs a C/C++ toolchain and CMake).
+> **Summary.** Target and development machine are the same: your Windows PC with an RTX 5070 Ti (Blackwell, 16 GB) (Q-3, Q-4, Q-22).
+> LLM runtime is a local **Ollama** server (Q-14), called over its local HTTP API with the Python standard library, so no new Python package is needed. Default model: `qwen3:14b` (Q4_K_M, about 9.3 GB) with thinking off.
+> To confirm: Ollama and driver versions on the PC (Q-27) and the Windows Python version (Q-28).
 
 ## Commands run (read-only)
-`python3 --version`, `uname -a`, `cat /etc/os-release`, `nproc`, `free -h`, `nvidia-smi` (not found), `lscpu`, CPU flags from `/proc/cpuinfo`, `pytest/ruff/mypy --version`, `pip index versions <pkg>`. Nothing installed or changed.
+- Round 1, on the agent's build machine (Linux): `python3 --version`, `uname -a`, `cat /etc/os-release`, `nproc`, `free -h`, `nvidia-smi`, `lscpu`, CPU flags, tool versions, `pip index versions`.
+- Round 2, in your repo folder: `git log`, `git status`, reading `.git/config`. Nothing installed or changed.
+- Not possible from here: `nvidia-smi` and `ollama --version` on Windows (Q-27).
 
 ## Per environment
 | Environment | OS / platform | Arch / hardware | Drivers, toolkits | Runtime | Services | Network | Other | How found |
 |---|---|---|---|---|---|---|---|---|
-| Development (build machine of this run) | Ubuntu 24.04 | x86_64, 4 vCPU, 15 GiB RAM, AVX2/AVX512F/FMA/F16C, no GPU | none (no CUDA) | Python 3.13.18 | none | proxy, internet for packages | git 2.43 | commands above |
-| Production / user machines | unknown | unknown | unknown | unknown | none (offline engine) | offline at run time (spec) | GGUF model files on disk | assumption, Q-3 |
-| CI | unknown (GitHub Actions assumed) | x86_64 CPU | none | Python 3.13 | none | internet for install | needs no model for unit tests | assumption, A-01 approval |
+| Development = target (your PC) | Windows 11 x64 (assumed, Q-22) | x86_64; NVIDIA RTX 5070 Ti, Blackwell, 16 GB VRAM | NVIDIA driver with Blackwell (sm_120) support, CUDA 12.8 or newer inside Ollama (Q-27) | Python 3.13 (Q-28) | Ollama server on `http://127.0.0.1:11434`, `OLLAMA_NUM_PARALLEL=1` | offline at run time; internet only to pull models | repo `C:\Projects\Agentic Development\PRE agent v0.7\PRE Agent` | user answers Q-3/Q-4/Q-14; repo path |
+| Agent build machine (this test) | Ubuntu 24.04 | x86_64, no GPU | none | Python 3.13.18 | none | proxy | used only to run unit tests with the fake backend | round 1 commands |
+| CI | GitHub Actions `ubuntu-latest` | x86_64, no GPU | none | Python 3.13 | none (no Ollama) | internet for install | unit tests only; model tests run locally with `-m model` | approval A-01 |
 
 ## Compatibility
-| Library / tool | Why | Version chosen | Requirement | Source |
+| Library / tool / service | Why | Version chosen | Requirement | Source |
 |---|---|---|---|---|
-| Python | runtime | 3.13 | all libs below support 3.13 | dev machine; package metadata |
-| llama-cpp-python | local GGUF inference, grammar, tokenizer, embeddings | 0.3.38 (extra `llm`), CPU build | C/C++ compiler + CMake if no wheel; AVX2 for good CPU speed | PyPI latest; Q-14 |
-| pydantic | output contract, JSON schema for grammar | 2.14.4 | Python >= 3.9 | PyPI |
-| PyYAML | data and config files | 6.0.4 | — | PyPI |
-| pytest | tests | 9.2.0 (dev) | — | PyPI |
-| ruff | lint/format | 0.17.6 (dev) | — | PyPI |
-| mypy | types | 2.4.1 (dev) | — | PyPI |
+| Python | runtime | 3.13 | stdlib `urllib`, `hashlib`, `json` suffice for the Ollama client | Q-28 |
+| Ollama | local model server: structured output (`format` = JSON schema), seed, options, embeddings, model digest | a release with Blackwell support (confirm, Q-27) | NVIDIA driver supporting RTX 50 series | user answer Q-14; Q-27 |
+| qwen3:14b (Q4_K_M) | default and only tier for now | digest pinned in `config/pre.yaml` after `ollama pull` | ~9.3 GB VRAM + KV cache; fits 16 GB with `num_ctx` 8192 (assumed) | user's model table; Q-25 |
+| pydantic | output contract, JSON schema passed to Ollama | 2.14.4 | — | PyPI |
+| PyYAML | data and config | 6.0.4 | — | PyPI |
+| pytest / ruff / mypy | dev | 9.2.0 / 0.17.6 / 2.4.1 | — | PyPI |
+| llama-cpp-python | — | **removed** (Q-14) | — | user answer |
 
 ## Choices and conflicts
-- CPU-only build chosen: greedy decoding is more repeatable on one CPU profile; GPU vs CPU becomes a separate envelope (E11-S03). Q-4.
-- No NER or embedding library: gazetteer + llama-cpp embeddings avoid new heavy dependencies (Q-7, Q-8).
-- Conflict: none found among pins. Open: whether llama-cpp-python has a prebuilt wheel for the target OS/Python (Q-14).
+- Model: `qwen3:14b` over `gpt-oss:20b` (reasoning tokens add latency, fit is marginal), `gemma4:12b`, `ministral-3:14b` (fit tightly at 19K context) and `granite4.2:8b` (smaller). The table you sent gives an opinion on instruction-following, not a benchmark, so treat this as a starting choice to re-evaluate with the E11 harness. Thinking mode is turned off (`think: false`) so the output is only JSON.
+- Repeatability: Ollama must run one request at a time (`OLLAMA_NUM_PARALLEL=1`); seed and temperature 0 come from the inference lock. GPU decoding is one envelope (E11-S03); there is no CPU envelope unless the model spills to CPU, which the health check reports (`ollama ps`, 100% GPU).
+- Conflict between the stories and Q-14: the stories name llama-cpp (GBNF, `llama_cpp_version`, GGUF file hash). Mapping: JSON schema through Ollama `format` (Ollama turns it into a grammar internally); runtime version = Ollama version; model hash = Ollama model digest (Q-23).
+- Token counting: Ollama has no tokenize endpoint. Proposal: count exactly with a dry call (`num_predict: 0`, read `prompt_eval_count`) (Q-24).
 
 ## Assumptions to confirm
-Target OS and hardware (Q-3), GPU (Q-4), model files and hashes (Q-13), llama-cpp build (Q-14).
+Q-5, Q-22 to Q-28 in `assumptions-and-questions.md`.

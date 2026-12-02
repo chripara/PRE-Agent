@@ -1,7 +1,7 @@
 # Architecture
 
 > **Summary.** One Python package `pre`, one linear pipeline, one function per step; data in versioned YAML files.
-> The LLM sits behind a two-method protocol so everything is testable without a model.
+> The LLM is a local Ollama server behind a three-method protocol, so everything is testable without a model (round 2).
 > Conventions below are fixed for every story.
 
 ## Flow
@@ -13,7 +13,7 @@ See the diagram in `overview.md`. Order inside `pipeline.run()`: sanitize -> res
 | Entry (controllers) | `argparse` CLI in `cli.py`, thin: parse, call `pipeline.run`, print JSON | No HTTP needed so far (Q-5) | FastAPI service (new dependency, no story needs it yet) |
 | Services | One orchestrator function `pipeline.run()` calling step functions in order | Readable, one place for the order | Chain-of-responsibility classes (pass-through layers) |
 | Engines | Plain modules with pure functions (`sanitize`, `extract`, `budget`, `resolver`, `tiering`, `catalog`, `guardrail`) | Deterministic, easy to test | Plugin/strategy registry |
-| LLM access | `LlmBackend` Protocol (`generate`, `count_tokens`, `embed`) with `LlamaCppBackend` and `FakeBackend` | Tests without model; one real adapter | Abstract base class hierarchy |
+| LLM access | `LlmBackend` Protocol (`generate`, `count_tokens`, `embed`) with `OllamaBackend` (stdlib HTTP to `127.0.0.1:11434`) and `FakeBackend` | Tests without model; one real adapter; no client library (Q-14) | `ollama` Python package or httpx (new dependency for a few HTTP calls) |
 | Repositories | Loader functions returning frozen dataclasses (`load_kb`, `load_catalog`, `load_prompts`) | Files, not a database | Repository classes |
 | Schemas | Pydantic v2 models in `schema.py` (output contract) | Grammar is derived from them (E00-S06) | dataclasses + manual validation |
 | Constants | `constants.py` (error codes, injection patterns, delimiters) | One place | Scattered literals |
@@ -37,6 +37,7 @@ config/pre.yaml      pinned settings
 eval/baseline.json   pinned quality baseline
 tests/               mirror of pre/ + fixtures/ + golden/
 docs/                phase-0/, run-log/, reproducibility.md
+.github/workflows/   ci.yml
 ```
 
 ## Skeleton manifest
@@ -53,9 +54,9 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | stub |
 | pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
 | pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
-| pre/llm/backend.py | adapter | LlmBackend protocol, LlamaCpp + Fake | BASE, E00-S06, E00-S08 | yes | stub |
-| pre/llm/grammar.py | engine | schema -> grammar | E00-S06 | no | stub |
-| pre/llm/integrity.py | engine | SHA-256 check, fingerprint | E00-S07 | no | stub |
+| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S08 | yes | stub |
+| pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | stub |
+| pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | stub |
 | pre/llm/prompts.py | repo | load/verify templates, build context | E00-S05, E02-S04, E01-S06, E13-S03 | yes | stub |
 | pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | stub |
 | pre/llm/extract.py | engine | JSON extraction | E10-S02 | no | stub |
@@ -74,6 +75,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | data/kb/concepts.yaml | data | KB entries | E13-S01 | no | stub |
 | config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | stub |
 | eval/baseline.json | data | quality baseline | E11-S01 | no | stub |
+| .github/workflows/ci.yml | CI | ruff, mypy, pytest on push/PR | E00-S06, E11-S01, E11-S03 | yes | real (A-01) |
 | docs/reproducibility.md | doc | determinism profile, envelope | E00-S08, E11-S03 | yes | stub |
 | tests/** | tests | one stub per criterion | all | - | stub |
 
@@ -96,3 +98,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 
 ## Decisions log
 - R1: CLI + library, no HTTP (Q-5). YAML data, no DB (Q-6). Fake backend for tests. Walking skeleton story (Q-2).
+- R2: Ollama runtime via stdlib HTTP, default model qwen3:14b, single tier; llama-cpp-python removed (Q-14). Target RTX 5070 Ti on Windows (Q-3, Q-4). CI on GitHub Actions without a model (A-01).

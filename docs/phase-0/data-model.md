@@ -22,7 +22,7 @@ erDiagram
 | Entity | Where | Key fields (type) | Story | Inferred? |
 |---|---|---|---|---|
 | OUTPUT | stdout / return value | positive_prompt (str), negative_prompt (str), camera, lighting, color, composition (str), lora[] , controlnet[], style_presets[] (list[str]), meta (Fingerprint + kb_version + model_tier), entities[] (Provenance) | BASE, E00-S05, E00-S07, E13-S05 | yes, v2 contract unknown (Q-17) |
-| FINGERPRINT | output.meta, log, health | model_name, model_sha256, quantization, llama_cpp_version, prompt_version, seed | E00-S07 | no |
+| FINGERPRINT | output.meta, log, health | model_name, model_sha256 (= Ollama model digest), quantization (from Ollama `show`), runtime (`ollama`), runtime_version, prompt_version, seed | E00-S07 | changed in R2: `llama_cpp_version` -> `runtime` + `runtime_version` (Q-23) |
 | PROVENANCE | output.entities[] | span, canonical_id or null, source (kb/model/user), confidence (float), kb_version, model_tier (0-2), seed | E13-S05 | no |
 | CONCEPT | data/kb/concepts.yaml | canonical_id (unique), aliases[] (unique across KB), category, is[], is_NOT[], confidence | E13-S01 | no |
 | KB | data/kb/concepts.yaml | kb_version (semver), entries[] | E13-S01 | no |

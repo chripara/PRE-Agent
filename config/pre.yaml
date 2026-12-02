@@ -10,17 +10,18 @@
 
 # >>> STORY-GUIDE  US-PRE-E00-S08 - Inference configuration lock
 # Purpose:       Locked inference profile.
-# Build:         inference: n_threads, n_batch, rope_freq_base, rope_freq_scale, temperature: 0, top_k, top_p, repeat_penalty, seed.
+# Build:         ollama: base_url http://127.0.0.1:11434, timeout_s.
+#                inference: num_thread, num_batch, num_ctx: 8192, num_gpu, seed, temperature: 0, top_k, top_p, repeat_penalty, think: false.
 # Contract:      values logged per run.
 # Pattern:       Config section.
 # Collaborates:  pre/config.py.
 # Tests:         tests/test_config.py
-# Assumptions:   Q-4.
+# Assumptions:   A-23; OLLAMA_NUM_PARALLEL=1 on the server (environment.md).
 # <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E00-S07 - Model integrity
-# Purpose:       Model specs with expected sha256.
-# Build:         tiers.0: name, path, quantization, sha256.
+# Purpose:       Model tags with expected Ollama digest.
+# Build:         tiers.0: name 'qwen3:14b', digest '<sha256 after ollama pull>'. tiers.1/2 empty (Q-25).
 # Contract:      —
 # Pattern:       Config section.
 # Collaborates:  pre/llm/integrity.py.
