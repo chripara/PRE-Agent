@@ -4,6 +4,7 @@
 missing keys, so a typo in the config fails at start-up instead of being ignored.
 ``InferenceLock`` is the locked inference profile (US-PRE-E00-S08): every option the backend
 sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducibility.md).
+``num_predict`` caps the reply and is the output reserve of the token budget (US-PRE-E00-S09).
 """
 
 # >>> STORY-GUIDE  US-PRE-E13-S04 - Confidence-based model tiering
@@ -57,6 +58,7 @@ class InferenceLock:
     num_thread: int
     num_batch: int
     num_ctx: int
+    num_predict: int
     num_gpu: int
     seed: int
     temperature: float
@@ -94,6 +96,7 @@ def _inference_lock(section: dict[str, Any]) -> InferenceLock:
             num_thread=int(section["num_thread"]),
             num_batch=int(section["num_batch"]),
             num_ctx=int(section["num_ctx"]),
+            num_predict=int(section["num_predict"]),
             num_gpu=int(section["num_gpu"]),
             seed=int(section["seed"]),
             temperature=float(section["temperature"]),

@@ -12,6 +12,8 @@ MODEL_INCOMPATIBLE; a socket timeout -> LLM_TIMEOUT.
 ``GET /api/version`` gives the runtime version, ``GET /api/tags`` the installed models with
 their sha256 ``digest`` and ``details.quantization_level`` (integrity check, US-PRE-E00-S07),
 and ``GET /api/ps`` the loaded models with ``size`` and ``size_vram`` (GPU share, for health).
+Token counting (US-PRE-E00-S09, Q-24): Ollama has no tokenize endpoint, so ``count_tokens``
+makes a dry ``/api/chat`` call with ``num_predict: 0`` and reads ``prompt_eval_count``.
 """
 
 import json
@@ -37,6 +39,8 @@ class ModelInfo:
 
 class LlmBackend(Protocol):
     def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str: ...
+
+    def count_tokens(self, system: str, user: str) -> int: ...
 
     def runtime_version(self) -> str: ...
 
@@ -77,6 +81,10 @@ class FakeBackend:
         if not self.replies:
             raise PreError(LLM_OUTPUT_INVALID, "fake backend has no reply left")
         return self.replies.pop(0)
+
+    def count_tokens(self, system: str, user: str) -> int:
+        """Count words of system prompt and user message (a stand-in for a tokenizer, A-9)."""
+        return len(system.split()) + len(user.split())
 
     def runtime_version(self) -> str:
         return self.version
@@ -124,6 +132,27 @@ class OllamaBackend:
         }
         reply = self._request("POST", "/api/chat", body)
         return str(reply.get("message", {}).get("content", ""))
+
+    def count_tokens(self, system: str, user: str) -> int:
+        """Count the prompt tokens of a chat exactly as the model sees them (template included).
+
+        Does: one dry ``POST /api/chat`` with the locked options and ``num_predict: 0``, so the
+        prompt is evaluated but nothing is generated.
+        Takes: system prompt and user message.
+        Returns: ``prompt_eval_count`` from the reply.
+        Fails with: MODEL_INCOMPATIBLE (server down, or no count in the reply), LLM_TIMEOUT.
+        """
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "think": self.lock.think,
+            "options": {**self.lock.as_ollama_options(), "num_predict": 0},
+        }
+        reply = self._request("POST", "/api/chat", body)
+        if "prompt_eval_count" not in reply:
+            raise PreError(MODEL_INCOMPATIBLE, "Ollama did not report prompt_eval_count")
+        return int(reply["prompt_eval_count"])
 
     def runtime_version(self) -> str:
         """Return the Ollama server version (``GET /api/version``)."""

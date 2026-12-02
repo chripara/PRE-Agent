@@ -5,7 +5,9 @@ How it works:
 2. Verify the model and log the runtime fingerprint, including prompt version and seed (a
    rejected model is logged with expected/actual digest and stops the run before any
    generation); log the locked inference profile used for this run.
-3. Render the request (text, SSA, controls) as the user message.
+3. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
+   message against ``num_ctx - num_predict``; drop optional parts in a fixed, logged order;
+   fail with INVALID_INPUT (context_overflow) if the user text alone does not fit.
 4. Ask the backend for JSON constrained to the ``LlmExpansion`` schema (US-PRE-E00-S06);
    extract the first JSON object from the reply, ignoring formatting noise (US-PRE-E10-S02;
    more than one object is logged, the first wins), and validate it.
@@ -75,7 +77,6 @@ Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail.
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
-import json
 from dataclasses import asdict
 
 from pydantic import ValidationError
@@ -85,6 +86,7 @@ from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.llm.backend import LlmBackend
+from pre.llm.budget import ContextParts, fit
 from pre.llm.extract import extract_json
 from pre.llm.grammar import build_format
 from pre.llm.integrity import fingerprint
@@ -94,9 +96,11 @@ from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
 MAX_ATTEMPTS = 2
 
 
-def build_user_message(request: RefineRequest) -> str:
-    """Render the request as the user message (a JSON object with text, ssa and controls)."""
-    return json.dumps(request.model_dump(), ensure_ascii=False, sort_keys=True)
+def context_parts(request: RefineRequest, system: str) -> ContextParts:
+    """Collect the context of one request (system prompt, text, controls, SSA)."""
+    return ContextParts(
+        system=system, text=request.text, controls=request.controls.model_dump(), ssa=request.ssa
+    )
 
 
 def run(
@@ -108,7 +112,8 @@ def run(
     decision-log record per step.
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
-    Fails with: INVALID_INPUT when the prompt file was edited without a new hash;
+    Fails with: INVALID_INPUT when the prompt file was edited without a new hash or the user
+    text does not fit the context (``details.reason``: context_overflow);
     MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
     replies without a JSON object or failing validation (``details``: errors per attempt,
     structural = at least one reply had no JSON object); backend errors pass through.
@@ -124,9 +129,10 @@ def run(
         raise
     log.record("integrity", "verified", **runtime.model_dump())
     log.record("inference", "locked", **asdict(settings.inference))
-    system = prompts.text
-    user = build_user_message(request)
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
+    lock = settings.inference
+    parts = fit(context_parts(request, prompts.text), lock.num_ctx, lock.num_predict, backend, log)
+    system, user = parts.system, parts.user_message()
     errors: list[str] = []
     schema = build_format()
     for attempt in range(1, MAX_ATTEMPTS + 1):

@@ -16,6 +16,7 @@ LOCK = InferenceLock(
     num_thread=8,
     num_batch=512,
     num_ctx=8192,
+    num_predict=1024,
     num_gpu=999,
     seed=42,
     temperature=0.0,
