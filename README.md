@@ -10,6 +10,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Prompt versioning (US-PRE-E00-S05): `prompts/system.yaml` carries `prompt_version` and `content_sha256`; the version is in every fingerprint; golden fixtures are gated on it ([tests/golden](tests/golden/README.md)).
 - Grammar-constrained decoding (US-PRE-E00-S06): the model can only write JSON of the output shape (schema sent as Ollama `format`); one retry only for content the schema cannot check, such as value ranges.
 - JSON extraction (US-PRE-E10-S02): formatting noise around the JSON (fences, prose, extra objects) is stripped before validation; a reply with no JSON object gets the one retry.
+- Token budget (US-PRE-E00-S09): the context is measured before inference; optional parts (preset notes, SSA, grounding, controls) are dropped in that order when it does not fit; a text that alone is too long gets 422 `INVALID_INPUT` (`context_overflow`). Each request costs one extra dry call to Ollama for the count.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 

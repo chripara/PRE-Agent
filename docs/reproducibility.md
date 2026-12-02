@@ -43,6 +43,7 @@ a change starts a new profile, and golden outputs must be regenerated.
 | `repeat_penalty` | 1.0 | No penalty, so the output depends only on the model and the prompt |
 | `seed` | 42 | Fixed seed; recorded in `meta.fingerprint.seed` |
 | `num_ctx` | 8192 | Context window (A-23); also the token budget of US-PRE-E00-S09 |
+| `num_predict` | 1024 | Most tokens the reply may have; reserved in the token budget (US-PRE-E00-S09) |
 | `num_batch` | 512 | Prompt batch size; a different batch changes the order of float additions |
 | `num_thread` | 8 | CPU threads for the parts Ollama runs on the CPU |
 | `num_gpu` | 999 | Offload all layers to the GPU |

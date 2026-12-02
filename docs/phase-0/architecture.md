@@ -44,9 +44,9 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
 | pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
-| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation) |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget) |
 | pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint) |
-| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock) |
+| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock, E00-S09: num_predict) |
 | pre/errors.py | errors | PreError | BASE | yes | real |
 | pre/constants.py | constants | error codes + HTTP status, delimiters, injection patterns | BASE, E02-S04 | yes | real (BASE) |
 | pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | real |
@@ -54,12 +54,12 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | stub |
 | pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
 | pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
-| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload; (E00-S08): locked options; (E00-S06): schema as `format` |
+| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload; (E00-S08): locked options; (E00-S06): schema as `format`; (E00-S09): count_tokens |
 | pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | real (E00-S06) |
 | pre/llm/output.schema.json | data | checked-in decoding schema (drift test) | E00-S06 | no | real (E00-S06) |
 | pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | real (E00-S07) |
 | pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (E00-S05): load_prompts, PromptSet |
-| pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | stub |
+| pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | real (E00-S09) |
 | pre/llm/extract.py | engine | JSON extraction | E10-S02 | no | real (E10-S02) |
 | pre/concepts/kb.py | repo | load KB | E13-S01, E13-S02, E11-S04 | yes | stub |
 | pre/concepts/resolver.py | engine | spans -> concepts | E13-S02 | no | stub |
@@ -109,3 +109,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - E00-S05: `load_prompts` replaces BASE's `load_system_prompt`. The prompt file pins its text by `content_sha256`; 'changed without a bump' is enforced by the golden gate (header stores `prompt_version` + `prompt_sha256`), because one file cannot tell a deliberate hash update from a forgotten bump. The gate lives in `tests/test_golden_gate.py` until E11-S02 adds `pre/eval/golden.py`. `Fingerprint.prompt_version` and `seed` are now required.
 - E00-S06: the decoding schema is `LlmExpansion`'s (what the model writes), not `PreOutput`'s as the grammar.py guide said, because `meta` is added by the engine (BASE-1). Checked-in artefact is `pre/llm/output.schema.json` (the guide's choice), not the breakdown's `output.gbnf`: Ollama builds the grammar. `LlmBackend.generate` takes the schema as a required argument. A reply that is not JSON fails at once (`details.structural: true`); only validation failures are retried, which changes BASE's 'one retry on invalid output'.
 - E10-S02: `extract_json` uses `json.JSONDecoder.raw_decode` from each `{` instead of a hand-written brace scanner (string-aware, standard library). Per E10-S02 C3 a reply with no JSON object gets the one retry again, which reverses E00-S06's 'non-JSON fails at once'; noise around an object is recovered without a retry. New decision record `extract first_object_wins` (objects = count).
+- E00-S09: the output reserve is `inference.num_predict` (new lock key, also caps the reply), so the budget is `num_ctx - num_predict`. `ContextParts` (budget.py) replaces `pipeline.build_user_message` and renders the same bytes; `grounding` and `preset_notes` are optional fields filled by later stories. `fit` re-measures the whole context after each drop (chat template tokens are not additive), at most five dry calls and only one when it fits.
