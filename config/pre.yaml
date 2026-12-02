@@ -1,0 +1,31 @@
+# >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
+# Purpose:       Pinned engine settings.
+# Build:         paths: prompts, catalog, kb, banned_terms; n_ctx; reserved_output.
+# Contract:      YAML keys mirror Settings.
+# Pattern:       One config file.
+# Collaborates:  pre/config.py.
+# Tests:         tests/test_config.py
+# Assumptions:   none.
+# <<< STORY-GUIDE
+
+# >>> STORY-GUIDE  US-PRE-E00-S08 - Inference configuration lock
+# Purpose:       Locked inference profile.
+# Build:         inference: n_threads, n_batch, rope_freq_base, rope_freq_scale, temperature: 0, top_k, top_p, repeat_penalty, seed.
+# Contract:      values logged per run.
+# Pattern:       Config section.
+# Collaborates:  pre/config.py.
+# Tests:         tests/test_config.py
+# Assumptions:   Q-4.
+# <<< STORY-GUIDE
+
+# >>> STORY-GUIDE  US-PRE-E00-S07 - Model integrity
+# Purpose:       Model specs with expected sha256.
+# Build:         tiers.0: name, path, quantization, sha256.
+# Contract:      —
+# Pattern:       Config section.
+# Collaborates:  pre/llm/integrity.py.
+# Tests:         tests/llm/test_integrity.py
+# Assumptions:   Q-13.
+# <<< STORY-GUIDE
+
+{}
