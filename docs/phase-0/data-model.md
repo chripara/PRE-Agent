@@ -21,8 +21,8 @@ erDiagram
 ## Entities
 | Entity | Where | Key fields (type) | Story | Inferred? |
 |---|---|---|---|---|
-| OUTPUT | HTTP response of `POST /v1/refine` (`PreOutput` = `LlmExpansion` + `meta`; BASE: meta = {model_name}) | positive_prompt (str), negative_prompt (str), camera, lighting, color, composition (str), lora[] , controlnet[], style_presets[] (list[str]), meta (Fingerprint + kb_version + model_tier), entities[] (Provenance) | BASE, E00-S05, E00-S07, E13-S05 | yes, v2 contract unknown (Q-17) |
-| FINGERPRINT | output.meta, log, health | model_name, model_sha256 (= Ollama model digest), quantization (from Ollama `show`), runtime (`ollama`), runtime_version, prompt_version, seed | E00-S07 | changed in R2: `llama_cpp_version` -> `runtime` + `runtime_version` (Q-23) |
+| OUTPUT | HTTP response of `POST /v1/refine` (`PreOutput` = `LlmExpansion` + `meta`; since E00-S07: meta = {fingerprint}) | positive_prompt (str), negative_prompt (str), camera, lighting, color, composition (str), lora[] , controlnet[], style_presets[] (list[str]), meta (Fingerprint + kb_version + model_tier), entities[] (Provenance) | BASE, E00-S05, E00-S07, E13-S05 | yes, v2 contract unknown (Q-17) |
+| FINGERPRINT | output.meta, log, health | model_name, model_sha256 (= Ollama model digest from `/api/tags`, lowercase, no `sha256:` prefix), quantization (`details.quantization_level` from `/api/tags`), runtime (`ollama`), runtime_version, prompt_version (null until E00-S05), seed (null until E00-S08) | E00-S07 | changed in R2: `llama_cpp_version` -> `runtime` + `runtime_version` (Q-23); E00-S07: quantization read from `/api/tags` instead of `show` (same field, one call fewer) |
 | PROVENANCE | output.entities[] | span, canonical_id or null, source (kb/model/user), confidence (float), kb_version, model_tier (0-2), seed | E13-S05 | no |
 | CONCEPT | data/kb/concepts.yaml | canonical_id (unique), aliases[] (unique across KB), category, is[], is_NOT[], confidence | E13-S01 | no |
 | KB | data/kb/concepts.yaml | kb_version (semver), entries[] | E13-S01 | no |
@@ -38,7 +38,7 @@ Constraints worth noting: unique `canonical_id` and aliases in the KB (load fail
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
 | `POST /v1/refine` | `RefineRequest {text: str, ssa: dict[str,str] = {}, controls: {lora?, controlnet?, style_presets?, constraints?}}` | `PreOutput` | 400, 422, 429, 502, 503, 504, 500 |
-| `GET /v1/health` | — | `{status, fingerprint, gpu_offload}` | 503 |
+| `GET /v1/health` | — | `{status, fingerprint, gpu_offload}` (gpu_offload null until the model is loaded) | 503 |
 | `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff}` | 409 header missing |
 | `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` | 409 |
 | `POST /v1/eval/run` | `{mode: hash|semantic}` | `Report` | — |
