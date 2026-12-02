@@ -43,21 +43,21 @@ docs/                phase-0/, run-log/, reproducibility.md
 ## Skeleton manifest
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
-| pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | stub |
-| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | stub |
-| pre/schema.py | schema | output contract, Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | stub |
-| pre/config.py | config | Settings, InferenceLock | BASE, E00-S08, E13-S04, E12-S01 | yes | stub |
-| pre/errors.py | errors | PreError | BASE | yes | stub |
-| pre/constants.py | constants | error codes, delimiters, injection patterns | BASE, E02-S04 | yes | stub |
-| pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | stub |
-| pre/health.py | entry | health report with fingerprint | BASE, E00-S07 | no | stub |
+| pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE) |
+| pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE) |
+| pre/config.py | config | Settings, InferenceLock | BASE, E00-S08, E13-S04, E12-S01 | yes | real (BASE) |
+| pre/errors.py | errors | PreError | BASE | yes | real |
+| pre/constants.py | constants | error codes + HTTP status, delimiters, injection patterns | BASE, E02-S04 | yes | real (BASE) |
+| pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | real |
+| pre/health.py | entry | health report with fingerprint | BASE, E00-S07 | no | real (BASE) |
 | pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | stub |
 | pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
 | pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
-| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S08 | yes | stub |
+| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S08 | yes | real (BASE): generate, runtime_version |
 | pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | stub |
 | pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | stub |
-| pre/llm/prompts.py | repo | load/verify templates, build context | E00-S05, E02-S04, E01-S06, E13-S03 | yes | stub |
+| pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (BASE): load_system_prompt |
 | pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | stub |
 | pre/llm/extract.py | engine | JSON extraction | E10-S02 | no | stub |
 | pre/concepts/kb.py | repo | load KB | E13-S01, E13-S02, E11-S04 | yes | stub |
@@ -102,3 +102,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - R2: Ollama runtime via stdlib HTTP, default model qwen3:14b, single tier; llama-cpp-python removed (Q-14). Target RTX 5070 Ti on Windows (Q-3, Q-4). CI on GitHub Actions without a model (A-01).
 - R3: HTTP service only (FastAPI + uvicorn, pending A-02), bound to 127.0.0.1, one request at a time (single worker + lock) to keep Ollama deterministic; Python 3.11.
 - R4: A-02 approved (fastapi, uvicorn, httpx dev); strictly one request at a time, concurrent -> 429 (Q-31); extra status codes 400/409/429/504/500 (Q-30).
+- BASE-S00: (1) `LlmExpansion` (what the model writes) split from `PreOutput` (adds `meta`), so the E00-S06 schema covers only model-written fields. (2) uvicorn factory `pre.api:create_default_app` instead of a module-level app (no work at import). (3) BASE uses a minimal `load_system_prompt`; E00-S05 adds versioning.

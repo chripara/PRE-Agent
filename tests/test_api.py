@@ -1,35 +1,100 @@
-# >>> STORY-GUIDE  US-PRE-BASE-S00 - tests
-# Purpose:       Criterion tests for US-PRE-BASE-S00, US-PRE-E11-S01, US-PRE-E11-S02 (HTTP layer).
-# Build:         One test per criterion; implement with the story (TestClient needs httpx, A-02).
-# Contract:      names state the behaviour.
-# Pattern:       pytest; fake backend fixture.
-# Collaborates:  see story-breakdown.md
-# Tests:         tests/test_api.py
-# Assumptions:   Q-30.
-# <<< STORY-GUIDE
+"""Tests for the HTTP layer (US-PRE-BASE-S00)."""
+
+import threading
 
 import pytest
+from fastapi.testclient import TestClient
+
+from pre.api import create_app
+from pre.constants import MODEL_INCOMPATIBLE
+from pre.errors import PreError
+from pre.llm.backend import FakeBackend
+from tests.conftest import VALID_REPLY
 
 
-@pytest.mark.skip(reason="US-PRE-BASE-S00: not implemented")
-def test_refine_returns_output_json(): ...
+def client_for(settings, log, backend) -> TestClient:
+    return TestClient(create_app(settings, backend, log), raise_server_exceptions=False)
 
 
-@pytest.mark.skip(reason="US-PRE-BASE-S00: not implemented")
-def test_pre_error_mapped_to_status_and_error_body(): ...
+def test_refine_returns_output_json(settings, log):
+    response = client_for(settings, log, FakeBackend([VALID_REPLY])).post(
+        "/v1/refine", json={"text": "a fox"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["meta"] == {"model_name": "qwen3:14b"}
 
 
-@pytest.mark.skip(reason="US-PRE-BASE-S00: not implemented")
-def test_health_endpoint(): ...
+@pytest.mark.parametrize(
+    ("replies", "body", "status", "code"),
+    [
+        (["x", "y"], {"text": "a fox"}, 502, "LLM_OUTPUT_INVALID"),
+        ([], {"text": ""}, 422, "INVALID_INPUT"),
+        ([], {"text": "a fox", "extra": 1}, 422, "INVALID_INPUT"),
+    ],
+)
+def test_pre_error_mapped_to_status_and_error_body(settings, log, replies, body, status, code):
+    response = client_for(settings, log, FakeBackend(replies)).post("/v1/refine", json=body)
+
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
 
 
-@pytest.mark.skip(reason="US-PRE-BASE-S00: not implemented")
-def test_concurrent_request_gets_429(): ...
+def test_malformed_json_returns_400(settings, log):
+    response = client_for(settings, log, FakeBackend([])).post(
+        "/v1/refine", content=b"{not json", headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_INPUT"
 
 
-@pytest.mark.skip(reason="US-PRE-E11-S01: not implemented")
-def test_eval_run_endpoint(): ...
+def test_health_endpoint(settings, log):
+    response = client_for(settings, log, FakeBackend([], version="0.40.19")).get("/v1/health")
+
+    assert response.json() == {"status": "ok", "model": "qwen3:14b", "runtime_version": "0.40.19"}
 
 
-@pytest.mark.skip(reason="US-PRE-E11-S02: not implemented")
-def test_golden_endpoints(): ...
+class DownBackend(FakeBackend):
+    def runtime_version(self) -> str:
+        raise PreError(MODEL_INCOMPATIBLE, "Ollama is not reachable")
+
+
+def test_health_returns_503_when_ollama_down(settings, log):
+    response = client_for(settings, log, DownBackend([])).get("/v1/health")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "MODEL_INCOMPATIBLE"
+
+
+class BlockingBackend(FakeBackend):
+    def __init__(self) -> None:
+        super().__init__([VALID_REPLY])
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def generate(self, system: str, user: str) -> str:
+        self.entered.set()
+        self.release.wait(timeout=5)
+        return super().generate(system, user)
+
+
+def test_concurrent_request_gets_429(settings, log):
+    backend = BlockingBackend()
+    client = client_for(settings, log, backend)
+    first: dict[str, int] = {}
+    worker = threading.Thread(
+        target=lambda: first.update(
+            status=client.post("/v1/refine", json={"text": "a"}).status_code
+        )
+    )
+    worker.start()
+    assert backend.entered.wait(timeout=5)
+
+    second = client.post("/v1/refine", json={"text": "b"})
+    backend.release.set()
+    worker.join(timeout=5)
+
+    assert second.status_code == 429
+    assert second.headers["Retry-After"] == "1"
+    assert first["status"] == 200

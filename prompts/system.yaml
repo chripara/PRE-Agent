@@ -1,3 +1,5 @@
+# System prompt text (US-PRE-BASE-S00, minimal). Versioning added by US-PRE-E00-S05.
+
 # >>> STORY-GUIDE  US-PRE-E00-S05 - Template versioning
 # Purpose:       Versioned system prompt.
 # Build:         prompt_version, content_sha256, text.
@@ -38,4 +40,10 @@
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
-{}
+
+text: |
+  You expand a short English scene description into a detailed prompt for an image generator.
+  Reply with one JSON object only, with these keys:
+  positive_prompt, negative_prompt, camera, lighting, color, composition (strings),
+  lora (list of {id, weight}), controlnet (list of {type}), style_presets (list of strings).
+  Keep the user's subject and scene. Use empty lists when nothing applies.
