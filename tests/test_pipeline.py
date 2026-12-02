@@ -1,6 +1,7 @@
 """Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08,
 retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02, token budget US-PRE-E00-S09,
-sanitization US-PRE-E02-S04)."""
+sanitization US-PRE-E02-S04,
+catalog grounding US-PRE-E07-S03)."""
 
 import json
 
@@ -110,6 +111,7 @@ def test_each_step_writes_decision_record(settings, log):
         ("budget", "measured"),
         ("validate", "rejected"),
         ("validate", "accepted"),
+        ("catalog", "grounded"),
         ("output", "returned"),
     ]
     assert len({r["run_id"] for r in log.records}) == 1

@@ -1,0 +1,30 @@
+{
+  "input": "A neon city street at night in the style of the cyberpunk_v9 LoRA",
+  "must_contain": [
+    "neon"
+  ],
+  "must_not_contain": [],
+  "fake_output": "{\"positive_prompt\": \"neon-lit city street at night, rain reflections, cyberpunk mood\", \"negative_prompt\": \"blurry\", \"camera\": \"low angle\", \"lighting\": \"neon\", \"color\": \"magenta and cyan\", \"composition\": \"leading lines\", \"lora\": [{\"id\": \"cyberpunk_v9\", \"weight\": 0.8}, {\"id\": \"film_grain\", \"weight\": 0.4}], \"controlnet\": [{\"type\": \"canny\"}, {\"type\": \"hologram_net\"}], \"style_presets\": [\"synthwave_x\", \"cinematic\"]}",
+  "kept": {
+    "lora": [
+      "film_grain"
+    ],
+    "controlnet": [
+      "canny"
+    ],
+    "style_presets": [
+      "cinematic"
+    ]
+  },
+  "dropped": {
+    "lora": [
+      "cyberpunk_v9"
+    ],
+    "controlnet": [
+      "hologram_net"
+    ],
+    "style_presets": [
+      "synthwave_x"
+    ]
+  }
+}

@@ -1,11 +1,17 @@
-# >>> STORY-GUIDE  US-PRE-E07-S03 - Catalog grounding
-# Purpose:       Versioned list of valid resources.
-# Build:         catalog_version, loras, controlnet_types, style_presets.
-# Contract:      —
-# Pattern:       Data.
-# Collaborates:  pre/catalog.py.
-# Tests:         tests/test_catalog.py
-# Assumptions:   needs real catalog from TD.
-# <<< STORY-GUIDE
-
-{}
+# Versioned catalog of resources IMG has installed (US-PRE-E07-S03). Only ids listed here can
+# appear in the output; anything else the model suggests is dropped and logged, and a request
+# naming an id that is not here fails with RESOURCE_NOT_FOUND.
+# PLACEHOLDER: these ids are examples until the TD supplies the real catalog (Q-27).
+# Bump catalog_version whenever the lists change; it is logged with every run.
+catalog_version: 0.1.0
+loras:
+  - id: detail_tweaker
+  - id: film_grain
+controlnet_types:
+  - canny
+  - depth
+  - openpose
+style_presets:
+  - cinematic
+  - photographic
+  - anime

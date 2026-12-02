@@ -2,6 +2,7 @@
 
 ``load_settings`` reads the YAML file into frozen dataclasses and rejects unknown or
 missing keys, so a typo in the config fails at start-up instead of being ignored.
+``catalog_path`` points at the versioned resource catalog (US-PRE-E07-S03).
 ``InferenceLock`` is the locked inference profile (US-PRE-E00-S08): every option the backend
 sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducibility.md).
 ``num_predict`` caps the reply and is the output reserve of the token budget (US-PRE-E00-S09).
@@ -80,6 +81,7 @@ class Settings:
     model: ModelSettings
     inference: InferenceLock
     prompts_path: Path
+    catalog_path: Path
     decision_log_path: Path | None
 
 
@@ -118,7 +120,7 @@ def load_settings(path: Path) -> Settings:
     Fails with: ``PreError(INVALID_INPUT)`` when the file has unknown, missing or malformed keys.
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    expected = {"ollama", "model", "inference", "prompts_path", "decision_log_path"}
+    expected = {"ollama", "model", "inference", "prompts_path", "catalog_path", "decision_log_path"}
     if not isinstance(data, dict) or set(data) != expected:
         raise PreError(INVALID_INPUT, f"config must have top-level keys {sorted(expected)}")
     base = path.parent
@@ -135,5 +137,6 @@ def load_settings(path: Path) -> Settings:
         ),
         inference=_inference_lock(inference),
         prompts_path=(base / data["prompts_path"]).resolve(),
+        catalog_path=(base / data["catalog_path"]).resolve(),
         decision_log_path=(base / log_path).resolve() if log_path else None,
     )

@@ -26,6 +26,7 @@ inference:
   repeat_penalty: 1.0
   think: false
 prompts_path: prompts/system.yaml
+catalog_path: data/catalog.yaml
 decision_log_path: null
 """
 
@@ -35,6 +36,7 @@ def test_project_config_loads():
 
     assert settings.model.name == "qwen3:14b"
     assert settings.prompts_path == REPO / "prompts" / "system.yaml"
+    assert settings.catalog_path == REPO / "data" / "catalog.yaml"
     assert settings.inference.temperature == 0
 
 
@@ -52,6 +54,7 @@ def test_relative_paths_resolved_against_config_folder(tmp_path):
     settings = load_settings(tmp_path / "pre.yaml")
 
     assert settings.prompts_path == (tmp_path / "prompts" / "system.yaml").resolve()
+    assert settings.catalog_path == (tmp_path / "data" / "catalog.yaml").resolve()
     assert settings.decision_log_path is None
 
 
