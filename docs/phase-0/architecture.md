@@ -86,6 +86,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Data flow | steps take and return plain values or frozen dataclasses / Pydantic models; no global state; `Settings` and backend passed in | `extract_json(raw: str) -> dict` |
 | Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.n_threads` |
 | Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "dropped", id="cyberpunk_v9")` |
+| Lint | ruff check + ruff format + mypy strict; E501 ignored because guide blocks are long comments (R1) | `ruff check .` |
 | Tests | `tests/<mirror>/test_<module>.py`; test names state behaviour; fake backend fixture; real model only with `-m model` | `test_unknown_lora_is_dropped` |
 | Docstrings | Google style; headers per comment guide | — |
 | Versions | data files carry `*_version` (semver) at top | `prompt_version: 1.0.0` |
