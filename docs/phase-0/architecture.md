@@ -44,7 +44,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
 | pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
-| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE) |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call, retry only on validation) |
 | pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint) |
 | pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock) |
 | pre/errors.py | errors | PreError | BASE | yes | real |
@@ -54,8 +54,9 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | stub |
 | pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
 | pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
-| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload; (E00-S08): locked options |
-| pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | stub |
+| pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload; (E00-S08): locked options; (E00-S06): schema as `format` |
+| pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | real (E00-S06) |
+| pre/llm/output.schema.json | data | checked-in decoding schema (drift test) | E00-S06 | no | real (E00-S06) |
 | pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | real (E00-S07) |
 | pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (E00-S05): load_prompts, PromptSet |
 | pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | stub |
@@ -106,3 +107,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - E00-S07: the pinned digest lives in `model.digest` (not `tiers.0`; the tier table is E13-S04's). `meta` = `{fingerprint}` (replaces BASE's `meta.model_name`). The pipeline verifies the model on every run before generation (one `/api/tags` + one `/api/version` call), no caching. `prompt_version` and `seed` are null until E00-S05 / E00-S08.
 - E00-S08: `InferenceLock` uses Ollama option names (`num_thread`, `num_batch`, ...); `think` is a request field, the rest go in `options`. Logged with `dataclasses.asdict` (no `as_log_dict`). Values are an assumed profile for the target PC (num_thread 8, seed 42, greedy: temperature 0, top_k 1, top_p 1.0, repeat_penalty 1.0).
 - E00-S05: `load_prompts` replaces BASE's `load_system_prompt`. The prompt file pins its text by `content_sha256`; 'changed without a bump' is enforced by the golden gate (header stores `prompt_version` + `prompt_sha256`), because one file cannot tell a deliberate hash update from a forgotten bump. The gate lives in `tests/test_golden_gate.py` until E11-S02 adds `pre/eval/golden.py`. `Fingerprint.prompt_version` and `seed` are now required.
+- E00-S06: the decoding schema is `LlmExpansion`'s (what the model writes), not `PreOutput`'s as the grammar.py guide said, because `meta` is added by the engine (BASE-1). Checked-in artefact is `pre/llm/output.schema.json` (the guide's choice), not the breakdown's `output.gbnf`: Ollama builds the grammar. `LlmBackend.generate` takes the schema as a required argument. A reply that is not JSON fails at once (`details.structural: true`); only validation failures are retried, which changes BASE's 'one retry on invalid output'.
