@@ -1,7 +1,7 @@
 # Versioned catalog of resources IMG has installed (US-PRE-E07-S03). Only ids listed here can
 # appear in the output; anything else the model suggests is dropped and logged, and a request
 # naming an id that is not here fails with RESOURCE_NOT_FOUND.
-# PLACEHOLDER: these ids are examples until the TD supplies the real catalog (Q-27).
+# PLACEHOLDER: these ids are examples until the TD supplies the real catalog (Q-32).
 # Bump catalog_version whenever the lists change; it is logged with every run.
 catalog_version: 0.1.0
 loras:

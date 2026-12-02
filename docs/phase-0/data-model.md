@@ -26,7 +26,7 @@ erDiagram
 | PROVENANCE | output.entities[] | span, canonical_id or null, source (kb/model/user), confidence (float), kb_version, model_tier (0-2), seed | E13-S05 | no |
 | CONCEPT | data/kb/concepts.yaml | canonical_id (unique), aliases[] (unique across KB), category, is[], is_NOT[], confidence | E13-S01 | no |
 | KB | data/kb/concepts.yaml | kb_version (semver), entries[] | E13-S01 | no |
-| CATALOG | data/catalog.yaml | catalog_version, loras[{id}], controlnet_types[], style_presets[] | E07-S03 | partly |
+| CATALOG | data/catalog.yaml | catalog_version (non-empty string), loras[{id}], controlnet_types[], style_presets[] (non-empty strings) | E07-S03 | shape yes, ids are placeholders (Q-32) |
 | PROMPT_TEMPLATE | prompts/system.yaml | prompt_version, content_sha256, text | E00-S05 | partly |
 | GOLDEN_FIXTURE | tests/golden/*.json | header {fingerprint, prompt_sha256, envelope_key, approved_by}, input, expected | E00-S05, E11-S02 | partly; E00-S05 added prompt_sha256 (gate for edits without a bump) |
 | DECISION_RECORD | decision log JSONL | ts, run_id, step, decision, data{} | BASE | yes |
