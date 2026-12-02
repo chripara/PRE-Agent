@@ -1,0 +1,45 @@
+# Prompt Refinement Engine (PRE)
+
+## What it is
+A local HTTP service that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (default model `qwen3:14b`). Used by authors, technical directors, SREs and QA.
+
+## What it does now
+Nothing implemented yet; see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
+
+## What it will do
+- Reproducible, pinned runtime: versioned prompts, model checksum and fingerprint, locked inference config, token budget (E00).
+- Safe inputs: user text treated as data, never as instructions (E02).
+- Grounded outputs: only catalog resources (E07), robust JSON extraction (E10).
+- Known figures keep their identity via a concept knowledge base (E01, E13).
+- Quality gates and golden outputs within a defined reproducibility envelope (E11).
+- Optional content guardrail (E12).
+See [docs/phase-0/overview.md](docs/phase-0/overview.md).
+
+## Architecture in brief
+`POST /v1/refine` (api) -> `pipeline.run()` -> sanitize -> resolve concepts -> tier -> build prompt -> LLM (grammar) -> extract -> validate -> catalog -> guardrail -> output. Details: [architecture](docs/phase-0/architecture.md), [data model](docs/phase-0/data-model.md).
+
+## Getting started
+- Requirements: Python 3.11; for real inference an NVIDIA GPU (target RTX 5070 Ti, 16 GB) with a current driver, and Ollama running locally with `OLLAMA_NUM_PARALLEL=1` and `ollama pull qwen3:14b` (see [environment](docs/phase-0/environment.md)).
+- Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` .
+- Configure: `config/pre.yaml`.
+- Run: `uvicorn pre.api:app --host 127.0.0.1 --port 8080 --workers 1`, then `POST /v1/refine` with `{"text": "Zeus on Olympus at dawn"}` (not implemented yet; FastAPI pending approval).
+- Test: `pytest` (real-model tests with Ollama running: `pytest -m model`). CI: `.github/workflows/ci.yml`. Lint: `ruff check . && ruff format --check . && mypy pre`.
+- Database migrations: none (no database).
+
+## Project layout
+```
+pre/            engine package (llm/, concepts/, eval/)
+prompts/        versioned prompt templates
+data/           catalog, banned terms, knowledge base
+config/         pinned settings
+eval/           quality baseline
+tests/          mirror of pre/, fixtures, golden outputs
+docs/           phase-0 plan, run logs, reproducibility
+stories/        epics and stories (source of truth)
+```
+
+## For agents and contributors
+- Plan: `docs/phase-0/`; stories: `stories/EPICS_AND_STORIES.md`.
+- Conventions: see the conventions table in `docs/phase-0/architecture.md`; guide blocks and headers per the comment guide (guide blocks are replaced by summary headers when a story implements a file).
+- Rules: tests alongside code; one story per branch and pull request; never push to the main branch; run log per story in `docs/run-log/`.
+- Open questions: `docs/phase-0/assumptions-and-questions.md`.

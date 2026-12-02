@@ -1,0 +1,11 @@
+# >>> STORY-GUIDE  US-PRE-E12-S01 - Content guardrail
+# Purpose:       Banned terms list.
+# Build:         version, terms.
+# Contract:      —
+# Pattern:       Data.
+# Collaborates:  pre/guardrail.py.
+# Tests:         tests/test_guardrail.py
+# Assumptions:   needs list from brand/safety.
+# <<< STORY-GUIDE
+
+{}
