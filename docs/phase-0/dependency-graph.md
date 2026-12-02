@@ -63,7 +63,7 @@ graph LR
 | 4 | E00-S05 | Prompt versioning | BASE, E00-S07 | foundation (prompts used by 4 stories) | no | in-review |
 | 5 | E00-S06 | Grammar-constrained decoding | BASE | foundation, risk | yes | in-review |
 | 6 | E10-S02 | JSON extraction | E00-S06 | dependency | yes | in-review |
-| 7 | E00-S09 | Token budget | BASE | foundation | yes | todo |
+| 7 | E00-S09 | Token budget | BASE | foundation | yes | in-review |
 | 8 | E02-S04 | Injection resistance | E00-S06, E00-S05 | risk | no | todo |
 | 9 | E07-S03 | Catalog grounding | BASE | value | yes | todo |
 | 10 | E01-S06 | Entity attribute rule (C1-C3) | E00-S05 | value | no | todo |
