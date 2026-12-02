@@ -10,7 +10,7 @@ See the diagram in `overview.md`. Order inside `pipeline.run()`: sanitize -> res
 ## Patterns per area
 | Area | Pattern | Reason | Rejected alternative |
 |---|---|---|---|
-| Entry (controllers) | `argparse` CLI in `cli.py`, thin: parse, call `pipeline.run`, print JSON | No HTTP needed so far (Q-5) | FastAPI service (new dependency, no story needs it yet) |
+| Entry (controllers) | FastAPI app in `api.py`, thin handlers: validate request model, call `pipeline.run` / health / golden, return model. One exception handler maps `PreError` codes to HTTP status (R3) | Your answer Q-5b; Pydantic models already exist | stdlib `http.server` (no validation, no OpenAPI; more code); CLI (dropped) |
 | Services | One orchestrator function `pipeline.run()` calling step functions in order | Readable, one place for the order | Chain-of-responsibility classes (pass-through layers) |
 | Engines | Plain modules with pure functions (`sanitize`, `extract`, `budget`, `resolver`, `tiering`, `catalog`, `guardrail`) | Deterministic, easy to test | Plugin/strategy registry |
 | LLM access | `LlmBackend` Protocol (`generate`, `count_tokens`, `embed`) with `OllamaBackend` (stdlib HTTP to `127.0.0.1:11434`) and `FakeBackend` | Tests without model; one real adapter; no client library (Q-14) | `ollama` Python package or httpx (new dependency for a few HTTP calls) |
@@ -26,7 +26,7 @@ See the diagram in `overview.md`. Order inside `pipeline.run()`: sanitize -> res
 ## Folder tree
 ```
 pre/                 package
-  cli.py pipeline.py schema.py config.py errors.py constants.py decision_log.py health.py
+  api.py pipeline.py schema.py config.py errors.py constants.py decision_log.py health.py
   sanitize.py catalog.py guardrail.py
   llm/               backend.py grammar.py integrity.py prompts.py budget.py extract.py
   concepts/          kb.py resolver.py grounding.py tiering.py
@@ -43,7 +43,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 ## Skeleton manifest
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
-| pre/cli.py | entry | `run`, `health`, `golden` subcommands | BASE, E11-S02 | yes | stub |
+| pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | stub |
 | pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | stub |
 | pre/schema.py | schema | output contract, Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | stub |
 | pre/config.py | config | Settings, InferenceLock | BASE, E00-S08, E13-S04, E12-S01 | yes | stub |
@@ -82,9 +82,10 @@ docs/                phase-0/, run-log/, reproducibility.md
 ## Conventions
 | Area | Convention | Example |
 |---|---|---|
+| Endpoints | `/v1/<noun>` or `/v1/<noun>/<verb>`, JSON in/out, versioned prefix | `POST /v1/refine` |
 | Naming | modules and functions `snake_case`, classes `PascalCase`, constants `UPPER_SNAKE`; error codes are the spec's strings | `resolve_concepts()`, `PreError`, `MODEL_INCOMPATIBLE` |
 | Structure | one module per responsibility; subpackage only for `llm`, `concepts`, `eval` | `pre/concepts/kb.py` |
-| Errors | raise `PreError(code, msg, details)`; CLI maps it to JSON `{"error": {...}}` and exit 1 | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
+| Errors | raise `PreError(code, msg, details)`; `api.py` maps it once: INVALID_INPUT 422, RESOURCE_NOT_FOUND 422, MODEL_INCOMPATIBLE 503, LLM_OUTPUT_INVALID 502; body `{"error": {code, message, details}}` (Q-30) | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
 | Data flow | steps take and return plain values or frozen dataclasses / Pydantic models; no global state; `Settings` and backend passed in | `extract_json(raw: str) -> dict` |
 | Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.n_threads` |
 | Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "dropped", id="cyberpunk_v9")` |
@@ -99,3 +100,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 ## Decisions log
 - R1: CLI + library, no HTTP (Q-5). YAML data, no DB (Q-6). Fake backend for tests. Walking skeleton story (Q-2).
 - R2: Ollama runtime via stdlib HTTP, default model qwen3:14b, single tier; llama-cpp-python removed (Q-14). Target RTX 5070 Ti on Windows (Q-3, Q-4). CI on GitHub Actions without a model (A-01).
+- R3: HTTP service only (FastAPI + uvicorn, pending A-02), bound to 127.0.0.1, one request at a time (single worker + lock) to keep Ollama deterministic; Python 3.11.

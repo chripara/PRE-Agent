@@ -1,7 +1,7 @@
 # >>> STORY-GUIDE  US-PRE-BASE-S00 - Walking skeleton
 # Purpose:       Project manifest with pinned runtime and libraries (environment.md).
-# Build:         Add the `pre` console script entry point when cli.main exists.
-# Contract:      [project.scripts] pre = "pre.cli:main".
+# Build:         Add fastapi/uvicorn (and httpx in dev) after approval A-02.
+# Contract:      Service start: `uvicorn pre.api:app --host 127.0.0.1 --port 8080 --workers 1`.
 # Pattern:       Single pyproject; extras for the LLM runtime and dev tools.
 # Collaborates:  environment.md, .python-version.
 # Tests:         pytest config below.
@@ -11,7 +11,7 @@
 [project]
 name = "pre"
 version = "2.1.0.dev0"
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.11,<3.12"
 dependencies = [
   "pydantic==2.14.4",
   "pyyaml==6.0.4",
@@ -34,12 +34,12 @@ addopts = "-m 'not model'"
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]  # long guide-block comments; code length is kept by ruff format
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.11"
 strict = true

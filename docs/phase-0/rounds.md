@@ -15,3 +15,9 @@
 - Skeleton changed: llm/backend.py, llm/grammar.py, llm/integrity.py, llm/budget.py, config.py, config/pre.yaml, schema.py, sanitize.py, concepts/resolver.py, concepts/tiering.py, eval/envelope.py, eval/entity_check.py, pyproject.toml (llama-cpp removed), README; added .github/workflows/ci.yml.
 - Repo moved to your folder on branch `blueprint/phase-0` (main untouched, no push).
 - New questions: Q-5b, Q-22..Q-28.
+
+## Round 3 - 2026-12-02
+- Answers applied: Q-5b (HTTP service only; stories unchanged, plan only), Q-22..Q-28 (Windows 11, fingerprint fields, exact token count, single tier, embeddings off, Ollama 0.40.19 / KMD 621.40 / CUDA UMD 13.5, Python 3.11.8).
+- Documents changed: overview, story-breakdown (BASE, E00-S07, E11-S01, E11-S02), architecture, data-model (HTTP models), environment, assumptions-and-questions, coverage, presentation, rounds.
+- Skeleton changed: `pre/cli.py` -> `pre/api.py`; `tests/test_cli.py` -> `tests/test_api.py`; guides in health.py, pipeline.py, eval/golden.py, eval/harness.py; pyproject/.python-version/CI to Python 3.11; README.
+- New questions: Q-29..Q-31. Pending approval: A-02 (FastAPI, uvicorn, httpx).

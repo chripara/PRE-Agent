@@ -1,6 +1,6 @@
 # Assumptions and questions
 
-> **Summary.** Round 2: Q-1 to Q-21 answered (column "Your answer"); 7 new questions (Q-5b, Q-22 to Q-27, Q-28) mostly from the Ollama/GPU change.
+> **Summary.** Round 3: Q-5b..Q-28 answered; 3 new questions (Q-29..Q-31) and 1 pending approval (A-02 FastAPI). Earlier: Round 2: Q-1 to Q-21 answered (column "Your answer"); 7 new questions (Q-5b, Q-22 to Q-27, Q-28) mostly from the Ollama/GPU change.
 > Most important now: Q-23 (fingerprint fields), Q-24 (token counting), Q-27 (Ollama and driver versions on your PC).
 > A-01 approved and done (CI workflow). No pending approvals.
 
@@ -9,7 +9,7 @@
 |---|---|---|---|
 | A-1 | All stories have status `todo` (no status field) | all | low |
 | A-2 | v2 backlog and code are not available; build minimal stand-ins | BASE | high |
-| A-3 | CLI + Python API, no HTTP server | BASE, E00-S07 | medium |
+| A-3 | (R3) HTTP service only (FastAPI, pending A-02) | BASE, E00-S07, E11-S02 | high |
 | A-4 | Output contract fields as in `data-model.md` | BASE | high |
 | A-5 | Templates in YAML with `prompt_version` + content hash; minimal golden gate in E00-S05 | E00-S05 | medium |
 | A-6 | Grammar via llama-cpp JSON-schema grammar from `model_json_schema()` | E00-S06 | medium |
@@ -59,16 +59,24 @@
 ## New questions (round 2)
 | Q-id | Question | Context | Recommended answer | Your answer |
 |---|---|---|---|---|
-| Q-5b | CLI enough, or HTTP service? (your answer to Q-5 was "GPU", which looks meant for Q-4) | Health is a command now | CLI + Python API, `pre health` | |
-| Q-22 | Target OS: Windows 11 x64? | Repo is on a Windows path | Yes | |
-| Q-23 | Fingerprint: replace `llama_cpp_version` with `runtime` ("ollama") + `runtime_version`; `model_sha256` = Ollama model digest? | Stories assume llama-cpp; Ollama hides its llama.cpp version | Yes | |
-| Q-24 | Token counting: exact dry call (`num_predict: 0`, read `prompt_eval_count`) or a conservative estimate (chars / 3)? | Ollama has no tokenize endpoint | Exact dry call | |
-| Q-25 | `qwen3:14b` as the only tier for now (tiers 1/2 empty, escalation logged as unavailable)? Add `granite4.2:8b` later as a faster Tier 0? | E13-S04 wants tiers; one 16 GB GPU holds one model at a time comfortably | Yes, single tier now | |
-| Q-26 | Embedding model for the fallback (Q-8), e.g. an Ollama embedding model? | Needed only for fuzzy matches | Keep off until you choose one | |
-| Q-27 | Please run `ollama --version` and `nvidia-smi` on your PC and paste the output | I can't run commands on Windows from here; Blackwell needs a recent driver and Ollama | Ollama with RTX 50 support, driver 570 or newer | |
-| Q-28 | Python version on your PC? | Manifest pins 3.13 | 3.13 | |
+| Q-5b | CLI enough, or HTTP service? (your answer to Q-5 was "GPU", which looks meant for Q-4) | Health is a command now | CLI + Python API, `pre health` | HTTP service only; all CLI commands become endpoints; do not edit the stories, only the implementation plan (R3) |
+| Q-22 | Target OS: Windows 11 x64? | Repo is on a Windows path | Yes | Yes (R3) |
+| Q-23 | Fingerprint: replace `llama_cpp_version` with `runtime` ("ollama") + `runtime_version`; `model_sha256` = Ollama model digest? | Stories assume llama-cpp; Ollama hides its llama.cpp version | Yes | Yes (R3) |
+| Q-24 | Token counting: exact dry call (`num_predict: 0`, read `prompt_eval_count`) or a conservative estimate (chars / 3)? | Ollama has no tokenize endpoint | Exact dry call | Exact (R3) |
+| Q-25 | `qwen3:14b` as the only tier for now (tiers 1/2 empty, escalation logged as unavailable)? Add `granite4.2:8b` later as a faster Tier 0? | E13-S04 wants tiers; one 16 GB GPU holds one model at a time comfortably | Yes, single tier now | Yes (R3) |
+| Q-26 | Embedding model for the fallback (Q-8), e.g. an Ollama embedding model? | Needed only for fuzzy matches | Keep off until you choose one | Yes, off (R3) |
+| Q-27 | Please run `ollama --version` and `nvidia-smi` on your PC and paste the output | I can't run commands on Windows from here; Blackwell needs a recent driver and Ollama | Ollama with RTX 50 support, driver 570 or newer | Ollama 0.40.19; KMD 621.40; CUDA UMD 13.5 (R3) |
+| Q-28 | Python version on your PC? | Manifest pins 3.13 | 3.13 | 3.11.8 -> manifest re-pinned to 3.11 (R3) |
+
+## New questions (round 3)
+| Q-id | Question | Context | Recommended answer | Your answer |
+|---|---|---|---|---|
+| Q-29 | Bind the service to `127.0.0.1:8080` with no authentication? | Local use only; golden approve changes the baseline | Yes, localhost only, no auth | |
+| Q-30 | Error status codes: INVALID_INPUT and RESOURCE_NOT_FOUND 422, LLM_OUTPUT_INVALID 502, MODEL_INCOMPATIBLE 503? | One mapping in `api.py` | Yes | |
+| Q-31 | Process one request at a time (single worker + lock) so Ollama stays repeatable? | Parallel requests break determinism (E00-S08) | Yes | |
 
 ## Pending approvals (answer once)
 | ID | What | Why | Proposal |
 |---|---|---|---|
 | A-01 | Create CI workflow `.github/workflows/ci.yml` | Stories need CI gates | **Approved (R2), created** |
+| A-02 | Add dependencies `fastapi==0.165.0`, `uvicorn==0.55.0` (runtime) and `httpx==0.29.0` (dev, for tests) | HTTP service only (Q-5b); none of them is in `environment.md` from round 2 | Approve; until then `pre/api.py` is a stub that imports nothing |

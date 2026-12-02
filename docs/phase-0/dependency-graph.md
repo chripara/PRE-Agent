@@ -33,7 +33,8 @@ graph TD
 ## Component graph
 ```mermaid
 graph LR
-  cli --> pipeline
+  api --> pipeline
+  api --> health
   health --> integrity
   pipeline --> sanitize & resolver & tiering & prompts & budget & backend & extract & schema & catalog & guardrail & decision_log
   prompts --> grounding

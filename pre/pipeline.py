@@ -5,7 +5,7 @@
 # Contract:      run(request: Request, settings: Settings, backend: LlmBackend, log: DecisionLog) -> PreOutput.
 #                Request(text, ssa: dict[str,str], controls).
 # Pattern:       Orchestrator function, steps are plain calls (no chain classes).
-# Collaborates:  every engine module.
+# Collaborates:  api.py (caller), every engine module.
 # Tests:         tests/test_pipeline.py
 # Assumptions:   Q-15, Q-17.
 # <<< STORY-GUIDE

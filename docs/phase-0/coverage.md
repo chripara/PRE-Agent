@@ -2,12 +2,12 @@
 
 > **Summary.** Every stated criterion maps to a work piece, a file and a test stub; every skeleton file maps to a story.
 > Unmapped: 2 items (catalog in prompt, LLM judge) are optional by the stories and deferred.
-> Re-run in round 2: all criteria still mapped; 1 file added (CI).
+> Re-run in round 3: all criteria still mapped; `cli.py` replaced by `api.py`.
 
 ## Criterion -> work piece -> file -> test
 | Story | Criterion | Work piece | File | Test stub |
 |---|---|---|---|---|
-| BASE | Ci1-Ci5 | CLI, pipeline, schema, errors, log, health, retry | pre/cli.py, pipeline.py, schema.py, errors.py, decision_log.py, health.py, llm/backend.py | tests/test_pipeline.py, test_cli.py |
+| BASE | Ci1-Ci6 | HTTP service, pipeline, schema, errors, log, health, retry | pre/api.py, pipeline.py, schema.py, errors.py, decision_log.py, health.py, llm/backend.py | tests/test_pipeline.py, test_api.py |
 | E00-S05 | C1 | version in template, output, log | prompts/system.yaml, llm/prompts.py, schema.py | tests/llm/test_prompts.py::test_prompt_version_in_output |
 | E00-S05 | C2 | reproducibility key | schema.py (Fingerprint) | tests/llm/test_prompts.py::test_reproducibility_key_fields |
 | E00-S05 | C3, Ci1 | content hash vs version | llm/prompts.py | tests/llm/test_prompts.py::test_changed_template_requires_bump |
@@ -30,7 +30,7 @@
 | E07-S03 | C1, C2, C4 | catalog filter | catalog.py, data/catalog.yaml | tests/test_catalog.py |
 | E10-S02 | C1-C4 | extractor | llm/extract.py | tests/llm/test_extract.py |
 | E11-S01 | C1-C3 | rubric + harness + baseline | eval/rubric.py, eval/harness.py, eval/baseline.json | tests/eval/test_rubric.py |
-| E11-S02 | C1-C3, Ci1 | golden workflow | eval/golden.py, cli.py | tests/eval/test_golden.py |
+| E11-S02 | C1-C3, Ci1 | golden workflow | eval/golden.py, api.py | tests/eval/test_golden.py |
 | E11-S03 | C1-C3, Ci1 | envelope | eval/envelope.py, docs/reproducibility.md | tests/eval/test_envelope.py |
 | E11-S04 | C1-C4 | entity check | eval/entity_check.py | tests/eval/test_entity_check.py |
 | E12-S01 | C1-C3 | guardrail | guardrail.py, data/banned_terms.yaml | tests/test_guardrail.py |

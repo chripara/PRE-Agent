@@ -4,7 +4,7 @@
 #                approve(...) replaces baseline; refused unless header records fingerprint changes.
 # Contract:      regenerate(fixtures, backend, out_dir) -> Diff; approve(candidates_dir, baseline_dir, approver) -> None.
 # Pattern:       Service functions.
-# Collaborates:  eval/envelope.py, cli.py.
+# Collaborates:  eval/envelope.py, api.py (golden endpoints).
 # Tests:         tests/eval/test_golden.py
 # Assumptions:   A-14, Q-10, Q-11.
 # <<< STORY-GUIDE

@@ -9,11 +9,11 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 ## US-PRE-BASE-S00 - Walking skeleton (proposed, Q-2)
 | | |
 |---|---|
-| Understanding | Minimal end-to-end path that v2 would have provided: CLI -> pipeline -> fake/real LLM -> validated output JSON, plus error codes, config, decision log, health, retry-once. |
-| Criteria | Ci1 `pre run "<text>"` prints valid output JSON using the fake backend. Ci2 Invalid model output is retried once, then `LLM_OUTPUT_INVALID`. Ci3 `pre health` prints status JSON. Ci4 Every pipeline step writes a decision-log record. Ci5 Error codes: `INVALID_INPUT`, `MODEL_INCOMPATIBLE`, `LLM_OUTPUT_INVALID`, `RESOURCE_NOT_FOUND`. *(all inferred)* |
-| Work -> files | `pre/cli.py`, `pre/pipeline.py`, `pre/schema.py`, `pre/errors.py`, `pre/config.py`, `pre/decision_log.py`, `pre/llm/backend.py`, `pre/health.py` |
-| Assumptions | A-2 v2 not present; A-3 CLI + library, no HTTP (Q-5); A-4 output fields (Q-17) |
-| Gaps | v2 output contract, SSA format and health contract unknown (Q-15, Q-17, Q-5) |
+| Understanding | Minimal end-to-end path that v2 would have provided: HTTP service -> pipeline -> fake/real LLM -> validated output JSON, plus error codes, config, decision log, health, retry-once. |
+| Criteria | Ci1 `POST /v1/refine` returns valid output JSON using the fake backend. Ci2 Invalid model output is retried once, then `LLM_OUTPUT_INVALID` (HTTP 502). Ci3 `GET /v1/health` returns status JSON. Ci6 requests are processed one at a time. Ci4 Every pipeline step writes a decision-log record. Ci5 Error codes: `INVALID_INPUT`, `MODEL_INCOMPATIBLE`, `LLM_OUTPUT_INVALID`, `RESOURCE_NOT_FOUND`. *(all inferred)* |
+| Work -> files | `pre/api.py`, `pre/pipeline.py`, `pre/schema.py`, `pre/errors.py`, `pre/config.py`, `pre/decision_log.py`, `pre/llm/backend.py`, `pre/health.py` |
+| Assumptions | A-2 v2 not present; A-3 (R3) HTTP service only, FastAPI pending A-02; A-4 output fields (Q-17) |
+| Gaps | Bind address and auth (Q-29); status codes (Q-30) |
 
 ## US-PRE-E00-S05 - System-prompt / template versioning and pinning
 | | |
@@ -42,7 +42,7 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | Difference from story | No GGUF file or `.sha256` sidecar with Ollama; Ollama stores blobs by sha256 and reports the digest. `llama_cpp_version` replaced by `runtime_version` (Q-23) |
 | Work -> files | `pre/llm/integrity.py`, `pre/schema.py` (`Fingerprint`), `pre/health.py`, `tests/llm/test_integrity.py` |
 | Assumptions | A-7 (R2) quantization from Ollama `show` (`details.quantization_level`) |
-| Gaps | Health endpoint is v2 E00-S01, missing (Q-5) |
+| Gaps | Health endpoint built by BASE-S00 (`GET /v1/health`) |
 
 ## US-PRE-E00-S08 - Deterministic inference configuration lock
 | | |
@@ -103,7 +103,7 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 |---|---|
 | Understanding | Offline rubric scoring of fixtures; aggregate threshold gates CI. |
 | Criteria | C1 rubric checks (entities present, no contradiction, required fields non-null, negatives, no banned/duplicate tokens). C2 offline, optional LLM judge. C3 per-fixture + aggregate score; CI fails below baseline. |
-| Work -> files | `pre/eval/rubric.py`, `pre/eval/harness.py`, `eval/baseline.json`, `tests/eval/test_rubric.py` |
+| Work -> files | `pre/eval/rubric.py`, `pre/eval/harness.py`, `pre/api.py` (`POST /v1/eval/run`), `eval/baseline.json`, `tests/eval/test_rubric.py` |
 | Assumptions | A-13 "no contradiction" = no `is_NOT` term of the input scene; LLM judge deferred (Q-21) |
 | Gaps | "contradiction with stated scene" has no rule (A-13) |
 
@@ -111,9 +111,10 @@ Status of every story: `todo` (the backlog has no status field; assumed, A-1).
 | | |
 |---|---|
 | Understanding | `--regenerate-golden` writes candidates + diff; baseline replaced only after explicit approval. |
-| Criteria | C1 regenerate + diff, no overwrite without approval. C2 blocked unless fingerprint changes recorded in header. C3 CI compares within envelope (E11-S03). Ci1 approval = separate `pre golden approve` command. |
-| Work -> files | `pre/eval/golden.py`, `pre/cli.py` (subcommands), `tests/golden/`, `tests/eval/test_golden.py` |
-| Assumptions | A-14 approval is a CLI step run by a human |
+| Criteria | C1 regenerate + diff, no overwrite without approval. C2 blocked unless fingerprint changes recorded in header. C3 CI compares within envelope (E11-S03). Ci1 (R3) approval = separate `POST /v1/golden/approve` call. |
+| Difference from story | Story names a `--regenerate-golden` flag; with HTTP only (Q-5b) it is `POST /v1/golden/regenerate` |
+| Work -> files | `pre/eval/golden.py`, `pre/api.py` (golden endpoints), `tests/golden/`, `tests/eval/test_golden.py` |
+| Assumptions | A-14 (R3) approval is an endpoint call made by a person (Q-29 auth) |
 | Gaps | Cycle with E11-S03 (Q-11) |
 
 ## US-PRE-E11-S03 - Reproducibility envelope

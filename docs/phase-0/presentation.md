@@ -2,7 +2,7 @@
 
 > **Summary.** What v2.1 adds to the prompt engine, what it needs from other teams, and the delivery order.
 > Non-technical; content comes from the stories and the plan. Inferred points are marked *(inferred)*.
-> Round 2: runs on one local PC with an NVIDIA RTX 5070 Ti using the free Ollama model server.
+> Round 3: a local web service (other tools call it over HTTP); runs on one local PC with an NVIDIA RTX 5070 Ti using the free Ollama model server.
 
 ## 1. What we are building and why
 - The engine turns a short English description into a detailed instruction for the image generator.
@@ -39,7 +39,7 @@ flowchart LR
 - The earlier v2 plan and code are not available to us; we build a minimal base first.
 - Exact results across different machines are not guaranteed; we define where they are.
 - One 16 GB graphics card runs one model at a time; bigger models for rare figures would need more hardware.
-- 8 open questions to the project owner (round 2).
+- 3 open questions and 1 approval (web framework) for the project owner (round 3).
 
 ## 7. Delivery order and milestones
 - M1 Base and runtime safety (base, E00, E10, E02, E07).

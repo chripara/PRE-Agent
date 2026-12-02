@@ -3,7 +3,7 @@
 # Build:         Settings dataclass; load_settings(path) -> Settings.
 # Contract:      load_settings(path: Path) -> Settings; unknown keys -> PreError(INVALID_INPUT).
 # Pattern:       Frozen dataclasses, one loader.
-# Collaborates:  cli.py, pipeline.py, llm/backend.py.
+# Collaborates:  api.py, pipeline.py, llm/backend.py.
 # Tests:         tests/test_config.py
 # Assumptions:   none.
 # <<< STORY-GUIDE

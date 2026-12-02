@@ -3,7 +3,7 @@
 # Build:         run_eval(fixtures_dir, backend) -> Report; exit non-zero below eval/baseline.json.
 # Contract:      Report(per_fixture, aggregate, baseline, passed).
 # Pattern:       Service function.
-# Collaborates:  eval/rubric.py, pipeline.py.
+# Collaborates:  eval/rubric.py, pipeline.py, api.py (POST /v1/eval/run).
 # Tests:         tests/eval/test_rubric.py
 # Assumptions:   none.
 # <<< STORY-GUIDE

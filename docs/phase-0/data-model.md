@@ -34,6 +34,16 @@ erDiagram
 
 Constraints worth noting: unique `canonical_id` and aliases in the KB (load fails otherwise); `prompt_version` must change when `content_sha256` changes.
 
+## HTTP request/response models (R3)
+| Endpoint | Request | Response | Errors |
+|---|---|---|---|
+| `POST /v1/refine` | `RefineRequest {text: str, ssa: dict[str,str] = {}, controls: {lora?, controlnet?, style_presets?, constraints?}}` | `PreOutput` | 422, 502, 503 |
+| `GET /v1/health` | — | `{status, fingerprint, gpu_offload}` | 503 |
+| `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff}` | 409 header missing |
+| `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` | 409 |
+| `POST /v1/eval/run` | `{mode: hash|semantic}` | `Report` | — |
+Inferred: all of it (no API in the stories except "health endpoint").
+
 ## Views / queries skeleton
 | Name | Purpose | Columns | Source | Used by |
 |---|---|---|---|---|
