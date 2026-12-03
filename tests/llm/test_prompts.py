@@ -27,7 +27,7 @@ def write_prompts(path: Path, version: str, text: str, sha: str) -> Path:
 def test_project_prompt_loads_with_version():
     prompts = load_prompts(REPO / "prompts" / "system.yaml")
 
-    assert prompts.version == "1.2.0"
+    assert prompts.version == "1.3.0"
     assert prompts.content_sha256 == text_sha256(prompts.text)
 
 

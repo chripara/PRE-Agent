@@ -25,8 +25,8 @@ DROP_ORDER = ("preset_notes", "ssa", "grounding", "controls")
 
 @dataclass(frozen=True)
 class ContextParts:
-    """Everything that goes into the model context. ``grounding`` (US-PRE-E13-S03) and
-    ``preset_notes`` are empty until the stories that produce them."""
+    """Everything that goes into the model context. ``grounding`` is the authoritative KB
+    block (US-PRE-E13-S03); ``preset_notes`` stays empty until the story that produces it."""
 
     system: str
     text: str

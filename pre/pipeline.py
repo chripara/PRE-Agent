@@ -8,7 +8,10 @@ How it works:
 3. Sanitize the user text and SSA values (US-PRE-E02-S04): control characters removed,
    section markup escaped, instruction phrases quoted; findings logged. Then resolve named
    entities in the sanitized text against the KB (US-PRE-E13-S02, no model call): each span
-   gets a canonical_id or ``unknown`` and a confidence; all resolutions are logged.
+   gets a canonical_id or ``unknown`` and a confidence; all resolutions are logged. The KB's
+   ``is`` / ``is_NOT`` facts for the resolved concepts go into the ``grounding`` field of the
+   data section as an authoritative block (US-PRE-E13-S03); ``is_NOT`` items the user text
+   names are left out, so the user's scene wins; concepts and left-out items are logged.
 4. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
    message against ``num_ctx - num_predict``; drop optional parts in a fixed, logged order;
    fail with INVALID_INPUT (context_overflow) if the user text alone does not fit.
@@ -57,11 +60,12 @@ Later stories add their steps here (resolve, tier, guardrail...).
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from pydantic import ValidationError
 
 from pre.catalog import check_requested, ground, load_catalog
+from pre.concepts.grounding import grounding_block
 from pre.concepts.kb import load_kb
 from pre.concepts.resolver import resolve
 from pre.config import Settings
@@ -134,6 +138,9 @@ def run(
     parts = context_parts(request, prompts.text, log)
     resolutions = resolve(parts.text, kb)
     log.record("resolve", "resolved", resolutions=[asdict(r) for r in resolutions])
+    grounding = grounding_block(resolutions, kb, parts.text)
+    log.record("grounding", "built", concepts=list(grounding.concepts), skipped=grounding.skipped)
+    parts = replace(parts, grounding=grounding.text)
     parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
     system, user = parts.system, parts.user_message()
     errors: list[str] = []

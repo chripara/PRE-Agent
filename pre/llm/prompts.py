@@ -8,18 +8,10 @@ regenerated. The version goes into the fingerprint (output, decision log, health
 
 ``build_user_message`` renders the user message: the request data as one JSON object between
 ``DATA_OPEN`` and ``DATA_CLOSE`` (US-PRE-E02-S04); the system prompt tells the model that
-everything between the markers is scene description, never instructions.
+everything between the markers is scene description, never instructions. The optional
+``grounding`` field (US-PRE-E13-S03) carries the KB's authoritative facts about named figures;
+the user cannot write it, because the user text is always a JSON string value.
 """
-
-# >>> STORY-GUIDE  US-PRE-E13-S03 - Authoritative grounding block
-# Purpose:       Insert grounding blocks between system prompt and user data.
-# Build:         build_user_message accepts grounding text.
-# Contract:      grounding: str | None.
-# Pattern:       Function parameter.
-# Collaborates:  concepts/grounding.py, llm/budget.py.
-# Tests:         tests/concepts/test_grounding.py
-# Assumptions:   Q-12.
-# <<< STORY-GUIDE
 
 import hashlib
 import json

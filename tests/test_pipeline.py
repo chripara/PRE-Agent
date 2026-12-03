@@ -2,7 +2,7 @@
 retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02, token budget US-PRE-E00-S09,
 sanitization US-PRE-E02-S04,
 catalog grounding US-PRE-E07-S03, KB version US-PRE-E13-S01,
-concept resolution US-PRE-E13-S02)."""
+concept resolution US-PRE-E13-S02, grounding block US-PRE-E13-S03)."""
 
 import json
 
@@ -111,6 +111,7 @@ def test_each_step_writes_decision_record(settings, log):
         ("kb", "loaded"),
         ("sanitize", "checked"),
         ("resolve", "resolved"),
+        ("grounding", "built"),
         ("budget", "measured"),
         ("validate", "rejected"),
         ("validate", "accepted"),
