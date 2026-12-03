@@ -33,3 +33,13 @@ def test_health_fails_when_digest_not_pinned(settings):
         health(unpinned, FakeBackend([], models=MODELS))
 
     assert caught.value.code == MODEL_INCOMPATIBLE
+
+
+def test_health_reports_envelope_key(settings):
+    backend = FakeBackend([], version="0.40.19", models=MODELS)
+
+    unset = health(settings, backend)["envelope_key"]
+    key = health(replace(settings, hardware_class="rtx5070ti-16g"), backend)["envelope_key"]
+
+    assert unset is None
+    assert key.startswith("rtx5070ti-16g/")

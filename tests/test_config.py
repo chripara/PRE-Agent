@@ -1,5 +1,5 @@
 """Tests for settings loading (US-PRE-BASE-S00, model digest US-PRE-E00-S07, inference lock
-US-PRE-E00-S08, reply cap num_predict US-PRE-E00-S09, tiers US-PRE-E13-S04)."""
+US-PRE-E00-S08, reply cap num_predict US-PRE-E00-S09, tiers US-PRE-E13-S04, hardware_class US-PRE-E11-S03)."""
 
 from pathlib import Path
 
@@ -104,3 +104,23 @@ def test_inference_lock_loaded_and_options_exclude_think(tmp_path):
     assert "think" not in lock.as_ollama_options()
     assert lock.as_ollama_options()["num_ctx"] == 8192
     assert lock.as_ollama_options()["num_predict"] == 1024
+
+
+def test_hardware_class_is_optional(tmp_path):
+    (tmp_path / "none.yaml").write_text(GOOD, encoding="utf-8")
+    (tmp_path / "set.yaml").write_text(
+        GOOD + 'hardware_class: "rtx5070ti-16g/driver-576.02"\n', encoding="utf-8"
+    )
+
+    assert load_settings(tmp_path / "none.yaml").hardware_class is None
+    assert load_settings(tmp_path / "set.yaml").hardware_class == "rtx5070ti-16g/driver-576.02"
+
+
+@pytest.mark.parametrize("bad", ['""', "42", "[gpu]"])
+def test_bad_hardware_class_rejected(tmp_path, bad):
+    (tmp_path / "pre.yaml").write_text(GOOD + f"hardware_class: {bad}\n", encoding="utf-8")
+
+    with pytest.raises(PreError) as caught:
+        load_settings(tmp_path / "pre.yaml")
+
+    assert caught.value.code == INVALID_INPUT

@@ -12,6 +12,9 @@
 # tiers: models for confidence-based tiering (US-PRE-E13-S04). Tier 0 is `model` above; 1 (mid) and
 # 2 (large) stay null until a second model is chosen (Q-25). Requests that would need a higher tier
 # run on Tier 0 and the decision log records that escalation was unavailable.
+# hardware_class (optional): this machine's class for the reproducibility envelope (US-PRE-E11-S03),
+# GPU + VRAM + driver, e.g. "rtx5070ti-16g/driver-576.02" (A-15; the Ollama version is already in the
+# fingerprint). null = no envelope key: golden outputs are then checked by schema + rubric only.
 
 ollama:
   base_url: http://127.0.0.1:11434
@@ -38,3 +41,4 @@ decision_log_path: ../logs/decisions.jsonl
 tiers:
   1: null
   2: null
+hardware_class: null

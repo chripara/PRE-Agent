@@ -1,19 +1,9 @@
-<!--
->>> STORY-GUIDE  US-PRE-E11-S03 - Reproducibility envelope
-Purpose:       Define the envelope (C1) and cross-envelope policy (C2).
-Build:         Section "Envelope": tuple; section "Across envelopes": semantic checks; section "CI".
-Contract:      Matches pre/eval/envelope.py.
-Pattern:       Doc.
-Collaborates:  pre/eval/envelope.py.
-Tests:         review.
-Assumptions:   A-15.
-<<< STORY-GUIDE
--->
 # Reproducibility
 
 > **Summary.** One supported reproducible profile: the pinned model digest (US-PRE-E00-S07) plus the
 > locked inference options below, one request at a time, on one machine with the model fully on the GPU.
-> Under that profile the same input gives byte-identical JSON. Anything outside it is best effort.
+> Under that profile the same input gives byte-identical JSON. Anything outside it is best effort:
+> other machines are checked for the same meaning (schema + rubric), not the same bytes (US-PRE-E11-S03).
 
 ## Reproducibility key (US-PRE-E00-S05)
 Two outputs are expected to be identical only when all five values match; all of them are in
@@ -67,3 +57,40 @@ different profile (`GET /v1/health` reports `gpu_offload`; below 1.0 the profile
   backend and checks the JSON is byte-identical (the engine adds no time or random values to output).
 - `pytest -m model tests/test_repeatability.py` does the same against the real Ollama on this machine
   (needs `model.digest` set and the model pulled).
+
+## Envelope (US-PRE-E11-S03)
+Hash-identical output is guaranteed only inside one reproducibility envelope. This narrows the
+determinism promise (NFR-001) to what greedy decoding can actually keep. The envelope is:
+
+| Part | Source |
+|---|---|
+| `model_sha256` | `meta.fingerprint` (pinned Ollama digest) |
+| `quantization` | `meta.fingerprint` |
+| `runtime_version` | `meta.fingerprint` (Ollama version; replaces the story's `llama_cpp_version`, Q-23) |
+| `prompt_version` | `meta.fingerprint` |
+| locked inference options | `config/pre.yaml` `inference` (all of them, seed included) |
+| hardware class | `config/pre.yaml` `hardware_class`, e.g. `rtx5070ti-16g/driver-576.02` (A-15) |
+
+`pre.eval.envelope.envelope_key` hashes these parts into `<hardware_class>/<16 hex>`. Equal keys
+mean the same envelope. `GET /v1/health` reports this machine's key. Without a `hardware_class`, or
+before the model digest is known, there is no key and the run is never compared by hash.
+Approved golden fixtures record their key in the header (`envelope_key`, written by US-PRE-E11-S02).
+
+## Across envelopes
+A run in another envelope (another GPU, driver, Ollama version, model build, prompt or option) may
+choose different tokens, so its bytes are not compared. It conforms when its expansion is valid
+against the output schema and passes every rubric check of the quality harness (US-PRE-E11-S01:
+subject and named concepts present, no contradiction, required fields, negatives, no banned or
+repeated parts). `pre.eval.envelope.conformance` applies the rule: same non-null key -> `hash`
+mode, otherwise `semantic` mode.
+
+## CI
+CI has no GPU and no Ollama (A-01), so it cannot produce a real run in any envelope. It runs:
+- the envelope tests with the fake backend, both modes (`tests/eval/test_envelope.py`);
+- the cross-envelope check of the project's golden fixtures (their recorded output, schema + rubric).
+
+On the PC, inside the GPU envelope:
+- `python -m pre.eval.harness --golden` runs every golden fixture through Ollama and compares it by
+  hash when the fixture's `envelope_key` equals this machine's key, otherwise semantically;
+- `pytest -m model tests/eval/test_envelope.py` does the same as a test (skipped until a golden
+  fixture is approved in this envelope).

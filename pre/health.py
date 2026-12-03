@@ -3,12 +3,14 @@
 The engine is ready when the runtime answers and the installed model is the pinned one;
 the report then carries the runtime fingerprint and the GPU share of the loaded model
 (US-PRE-E00-S07; below 1.0 the model spilled to CPU, which leaves the GPU reproducibility
-envelope, environment.md).
+envelope, environment.md) and the envelope key of this machine (US-PRE-E11-S03, ``None`` when
+``hardware_class`` is not configured).
 """
 
 from typing import Any
 
 from pre.config import Settings
+from pre.eval.envelope import envelope_key
 from pre.llm.backend import LlmBackend
 from pre.llm.integrity import fingerprint
 from pre.llm.prompts import load_prompts
@@ -21,18 +23,21 @@ def health(settings: Settings, backend: LlmBackend) -> dict[str, Any]:
     as a refine run (prompt version and locked seed included) and reads the GPU share
     (three backend calls).
     Returns: ``{"status": "ok", "fingerprint": {model_name, model_sha256, quantization,
-    runtime, runtime_version, prompt_version, seed}, "gpu_offload": 0.0-1.0 or None}``
-    (``None`` until the model is loaded by a first request).
+    runtime, runtime_version, prompt_version, seed}, "gpu_offload": 0.0-1.0 or None,
+    "envelope_key": str or None}`` (``gpu_offload`` is ``None`` until the model is loaded by a
+    first request; ``envelope_key`` is ``None`` without a configured ``hardware_class``).
     Fails with: MODEL_INCOMPATIBLE (Ollama down, model missing, digest not pinned or
     different), LLM_TIMEOUT, INVALID_INPUT (prompt file edited without a new hash).
     """
+    runtime = fingerprint(
+        settings.model,
+        backend,
+        prompt_version=load_prompts(settings.prompts_path).version,
+        seed=settings.inference.seed,
+    )
     return {
         "status": "ok",
-        "fingerprint": fingerprint(
-            settings.model,
-            backend,
-            prompt_version=load_prompts(settings.prompts_path).version,
-            seed=settings.inference.seed,
-        ).model_dump(),
+        "fingerprint": runtime.model_dump(),
         "gpu_offload": backend.gpu_offload(settings.model.name),
+        "envelope_key": envelope_key(runtime, settings.inference, settings.hardware_class),
     }
