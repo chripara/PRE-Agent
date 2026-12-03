@@ -20,6 +20,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Model tiering (US-PRE-E13-S04): each request gets a model tier from how well the KB knows its names (0 small, 1 mid, 2 large); the tier is in every output. Only Tier 0 exists today, so higher tiers are logged as unavailable.
 - Provenance (US-PRE-E13-S05): the output lists each name it found, where it is in the text, what it was matched to, whether the KB, your text or the model decided its meaning, and the KB version, tier and seed used.
 - Quality harness (US-PRE-E11-S01): a rule-based score (subject kept, no contradiction, all fields filled, negatives, no repeats) for a set of eval fixtures; tests fail when the score drops below `eval/baseline.json`. Run it against the real model with `python -m pre.eval.harness --live` or `POST /v1/eval/run`.
+- Reproducibility envelope (US-PRE-E11-S03): identical bytes are promised only on the same model, Ollama version, prompt, settings and machine class; set `hardware_class` in `config/pre.yaml` to name yours. Other machines are checked for the same meaning instead (`python -m pre.eval.harness --golden`).
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
