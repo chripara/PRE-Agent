@@ -17,6 +17,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Concept knowledge base (US-PRE-E13-S01): `data/kb/concepts.yaml` holds one versioned description per known figure (iconic attributes and common confusions); its `kb_version` is in every output. Names in the text are matched to it from E13-S02 on.
 - Concept resolution (US-PRE-E13-S02): before the model runs, names in the text are matched to the KB (exact id, alias, or `unknown` for capitalized names it does not know), each with a confidence; the matches are logged.
 - Grounding block (US-PRE-E13-S03): what the KB says about each matched figure (what it is and is not) is given to the model as authoritative; your own words still come first, and the KB never changes the scene you wrote.
+- Model tiering (US-PRE-E13-S04): each request gets a model tier from how well the KB knows its names (0 small, 1 mid, 2 large); the tier is in every output. Only Tier 0 exists today, so higher tiers are logged as unavailable.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
