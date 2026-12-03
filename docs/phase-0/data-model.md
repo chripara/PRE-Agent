@@ -41,7 +41,7 @@ Constraints worth noting: unique `canonical_id` and aliases in the KB (load fail
 | `GET /v1/health` | — | `{status, fingerprint, gpu_offload}` (gpu_offload null until the model is loaded) | 503 |
 | `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff}` | 409 header missing |
 | `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` | 409 |
-| `POST /v1/eval/run` | `{mode: hash|semantic}` | `Report` | — |
+| `POST /v1/eval/run` | `{live: bool = true}` (E11-S01; `mode` hash/semantic comes with E11-S03) | `Report {rubric_version, source (replay/live), per_fixture {name: {checks, score, problems}}, aggregate, baseline, passed, reason}` | 429, 502, 503, 504 (live) |
 Inferred: all of it (no API in the stories except "health endpoint").
 
 ## Views / queries skeleton
