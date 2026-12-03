@@ -29,19 +29,11 @@ How it works:
    validation, every LoRA, ControlNet type and style preset the model suggested that is not in
    the catalog is dropped and logged.
 8. Add ``meta`` (the fingerprint, the KB version, US-PRE-E13-S01, and the model tier,
-   US-PRE-E13-S04; the KB is loaded once per run and logged) and return ``PreOutput``.
-Later stories add their steps here (provenance, guardrail...).
+   US-PRE-E13-S04; the KB is loaded once per run and logged) and ``entities``, one provenance
+   entry per resolved span (US-PRE-E13-S05: source, confidence, kb_version, model_tier,
+   seed), and return ``PreOutput``.
+Later stories add their steps here (guardrail...).
 """
-
-# >>> STORY-GUIDE  US-PRE-E13-S05 - Provenance
-# Purpose:       Fill output.entities.
-# Build:         Map resolutions + tier + seed to Provenance.
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  schema.py.
-# Tests:         tests/test_provenance.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E12-S01 - Guardrail
 # Purpose:       Apply guardrail last.
@@ -54,13 +46,14 @@ Later stories add their steps here (provenance, guardrail...).
 # <<< STORY-GUIDE
 
 from dataclasses import asdict, replace
+from typing import Literal
 
 from pydantic import ValidationError
 
 from pre.catalog import check_requested, ground, load_catalog
-from pre.concepts.grounding import grounding_block
+from pre.concepts.grounding import Grounding, grounding_block
 from pre.concepts.kb import load_kb
-from pre.concepts.resolver import resolve
+from pre.concepts.resolver import Resolution, resolve
 from pre.concepts.tiering import choose_tier
 from pre.config import Settings
 from pre.constants import LLM_OUTPUT_INVALID
@@ -73,7 +66,7 @@ from pre.llm.grammar import build_format
 from pre.llm.integrity import fingerprint
 from pre.llm.prompts import load_prompts
 from pre.sanitize import sanitize
-from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
+from pre.schema import LlmExpansion, Meta, PreOutput, Provenance, RefineRequest
 
 MAX_ATTEMPTS = 2
 
@@ -93,6 +86,40 @@ def context_parts(request: RefineRequest, system: str, log: DecisionLog) -> Cont
         controls=request.controls.model_dump(),
         ssa={key: result.text for key, result in ssa.items()},
     )
+
+
+def provenance(
+    resolutions: list[Resolution], grounding: Grounding, kb_version: str, tier: int, seed: int
+) -> list[Provenance]:
+    """Return one ``Provenance`` per resolution, in text order (US-PRE-E13-S05).
+
+    ``source`` is ``model`` for an unknown span, ``user`` for a concept whose ``is_NOT`` items
+    the user text overrode (``grounding.skipped``), otherwise ``kb``.
+    """
+    entries = []
+    for r in resolutions:
+        source: Literal["kb", "model", "user"]
+        if r.canonical_id is None:
+            source = "model"
+        elif r.canonical_id in grounding.skipped:
+            source = "user"
+        else:
+            source = "kb"
+        entries.append(
+            Provenance(
+                span=r.span,
+                start=r.start,
+                end=r.end,
+                canonical_id=r.canonical_id,
+                method=r.method,
+                source=source,
+                confidence=r.confidence,
+                kb_version=kb_version,
+                model_tier=tier,
+                seed=seed,
+            )
+        )
+    return entries
 
 
 def run(
@@ -147,6 +174,7 @@ def run(
     )
     if not choice.escalation_available:
         log.record("tier", "escalation_unavailable", wanted=choice.wanted, used=choice.tier)
+    entities = provenance(resolutions, grounding, kb.kb_version, choice.tier, lock.seed)
     parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
     system, user = parts.system, parts.user_message()
     errors: list[str] = []
@@ -171,6 +199,7 @@ def run(
         output = PreOutput(
             **expansion.model_dump(),
             meta=Meta(fingerprint=runtime, kb_version=kb.kb_version, model_tier=choice.tier),
+            entities=entities,
         )
         output = ground(output, catalog, request.controls, log)
         log.record("output", "returned", model=settings.model.name)
