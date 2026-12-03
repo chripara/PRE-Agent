@@ -16,6 +16,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Named figures (US-PRE-E01-S06): the system prompt tells the model to keep a named character, deity or known figure with its iconic attributes (weapons, appearance, powers) instead of a generic stand-in; checked by entity fixtures.
 - Concept knowledge base (US-PRE-E13-S01): `data/kb/concepts.yaml` holds one versioned description per known figure (iconic attributes and common confusions); its `kb_version` is in every output. Names in the text are matched to it from E13-S02 on.
 - Concept resolution (US-PRE-E13-S02): before the model runs, names in the text are matched to the KB (exact id, alias, or `unknown` for capitalized names it does not know), each with a confidence; the matches are logged.
+- Grounding block (US-PRE-E13-S03): what the KB says about each matched figure (what it is and is not) is given to the model as authoritative; your own words still come first, and the KB never changes the scene you wrote.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
