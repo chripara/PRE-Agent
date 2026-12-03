@@ -47,7 +47,7 @@ Inferred: all of it (no API in the stories except "health endpoint").
 ## Views / queries skeleton
 | Name | Purpose | Columns | Source | Used by |
 |---|---|---|---|---|
-| `kb.alias_index` | alias -> canonical_id lookup | alias, canonical_id | KB | E13-S02 |
+| `kb.alias_index` | alias -> canonical_id lookup (normalized: lowercase, spaces collapsed; built in E13-S01) | alias, canonical_id | KB | E13-S01, E13-S02 |
 | `catalog.valid_ids` | sets of valid resources | kind, id | CATALOG | E07-S03 |
 
 ## Migration plan

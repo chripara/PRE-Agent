@@ -25,7 +25,7 @@
 | A-16 | (R2) Entity eval passes if >= 2 `is` terms present (all if fewer than 2) and no `is_NOT` | E11-S04 | medium |
 | A-17 | Guardrail: whole-word, case-insensitive | E12-S01 | low |
 | A-18 | KB is a YAML file; E13-S01: first entries Zeus and Hercules only, more to be curated by the TD | E13-S01 | medium |
-| A-19 | Gazetteer + capitalized spans instead of NER model | E13-S02 | medium |
+| A-19 | Gazetteer + capitalized spans instead of NER model; E13-S02: function words trimmed from capitalized runs, so sentence-initial common words are skipped but unknown names are kept; confidence weights exact 1.0, alias 0.95, embedding threshold 0.85 | E13-S02 | medium |
 | A-20 | Tier thresholds 0.9 / 0.6; only Tier 0 configured | E13-S04 | low |
 | A-21 | (R2) Rope parameters are fixed by the model digest (not Ollama options) | E00-S08 | low |
 | A-22 | (R2) Target OS is Windows 11 x64 (repo path is a Windows path) | all | medium |

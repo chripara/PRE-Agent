@@ -15,6 +15,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Catalog grounding (US-PRE-E07-S03): LoRAs, ControlNet types and style presets the model suggests are kept only if they are in `data/catalog.yaml` (others dropped and logged); a resource requested in `controls` that is not in the catalog gets 422 `RESOURCE_NOT_FOUND`. The catalog ids are placeholders until the real list is supplied (Q-32).
 - Named figures (US-PRE-E01-S06): the system prompt tells the model to keep a named character, deity or known figure with its iconic attributes (weapons, appearance, powers) instead of a generic stand-in; checked by entity fixtures.
 - Concept knowledge base (US-PRE-E13-S01): `data/kb/concepts.yaml` holds one versioned description per known figure (iconic attributes and common confusions); its `kb_version` is in every output. Names in the text are matched to it from E13-S02 on.
+- Concept resolution (US-PRE-E13-S02): before the model runs, names in the text are matched to the KB (exact id, alias, or `unknown` for capitalized names it does not know), each with a confidence; the matches are logged.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
