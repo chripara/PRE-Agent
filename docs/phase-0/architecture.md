@@ -44,9 +44,9 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
 | pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
-| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget; E02-S04: sanitize; E07-S03: requested check before generation, catalog grounding after validation) |
-| pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint) |
-| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock, E00-S09: num_predict, E07-S03: catalog_path) |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget; E02-S04: sanitize; E07-S03: requested check before generation, catalog grounding after validation; E13-S01: KB loaded and logged, kb_version in meta) |
+| pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint, E13-S01: Meta.kb_version) |
+| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock, E00-S09: num_predict, E07-S03: catalog_path, E13-S01: kb_path) |
 | pre/errors.py | errors | PreError | BASE | yes | real |
 | pre/constants.py | constants | error codes + HTTP status, delimiters, injection patterns | BASE, E02-S04 | yes | real (BASE; E02-S04: DATA_OPEN/DATA_CLOSE, INJECTION_PATTERNS) |
 | pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | real |
@@ -61,7 +61,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (E00-S05): load_prompts, PromptSet; (E02-S04): build_user_message |
 | pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | real (E00-S09) |
 | pre/llm/extract.py | engine | JSON extraction | E10-S02 | no | real (E10-S02) |
-| pre/concepts/kb.py | repo | load KB | E13-S01, E13-S02, E11-S04 | yes | stub |
+| pre/concepts/kb.py | repo | load KB | E13-S01, E13-S02, E11-S04 | yes | real (E13-S01: load_kb, KnowledgeBase.lookup) |
 | pre/concepts/resolver.py | engine | spans -> concepts | E13-S02 | no | stub |
 | pre/concepts/grounding.py | engine | grounding block text | E13-S03 | no | stub |
 | pre/concepts/tiering.py | engine | tier router | E13-S04 | no | stub |
@@ -73,8 +73,8 @@ docs/                phase-0/, run-log/, reproducibility.md
 | prompts/system.yaml | data | system prompt + version | E00-S05, E01-S06, E02-S04, E13-S03 | yes | real (BASE text, E00-S05 version + hash, E02-S04 data rule, 1.1.0; E01-S06 entity rule, 1.2.0) |
 | data/catalog.yaml | data | valid resources | E07-S03 | yes | real shape, placeholder ids (Q-32) |
 | data/banned_terms.yaml | data | guardrail list | E12-S01 | no | stub |
-| data/kb/concepts.yaml | data | KB entries | E13-S01 | no | stub |
-| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: inference, E07-S03: catalog_path) |
+| data/kb/concepts.yaml | data | KB entries | E13-S01 | yes | real (E13-S01: kb_version 1.0.0, zeus, hercules) |
+| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: inference, E07-S03: catalog_path, E13-S01: kb_path) |
 | eval/baseline.json | data | quality baseline | E11-S01 | no | stub |
 | .github/workflows/ci.yml | CI | ruff, mypy, pytest on push/PR | E00-S06, E11-S01, E11-S03 | yes | real (A-01) |
 | docs/reproducibility.md | doc | determinism profile, envelope | E00-S05, E00-S08, E11-S03 | yes | real (E00-S05 key, E00-S08 profile); envelope stub |
@@ -112,3 +112,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - E00-S09: the output reserve is `inference.num_predict` (new lock key, also caps the reply), so the budget is `num_ctx - num_predict`. `ContextParts` (budget.py) replaces `pipeline.build_user_message` and renders the same bytes; `grounding` and `preset_notes` are optional fields filled by later stories. `fit` re-measures the whole context after each drop (chat template tokens are not additive), at most five dry calls and only one when it fits.
 - E02-S04: the user message is one JSON object between `DATA_OPEN`/`DATA_CLOSE`, rendered by `prompts.build_user_message` (moved there from `budget.ContextParts`, as the guide placed it). Sanitize escapes markup with look-alike characters and quotes instruction phrases in « » (Q-18: keep the text); only user text and SSA values are sanitized (controls are ids and constraints, see open points). Adversarial fixtures follow the shared fixtures contract, one file per attempt, plus `findings`. The data rule bumped `prompt_version` to 1.1.0 and regenerated the golden header.
 - E01-S06: the entity rule names no figure and lists no attributes, so the real-model fixtures (Hercules, Zeus) test the model's own knowledge, not text copied from the prompt. The production prompt the story formalizes is not available (Q-1), so the rule is written from the story text. The guide block in `tests/fixtures/README.guide.md` was replaced by the shared contract and each folder's extra fields (file kept under its name, so no file is deleted); `entities/` adds `expect` and `a|b` alternatives. `prompt_version` 1.2.0, golden header regenerated.
+- E13-S01: `kb_version` lives once at file level and is copied into each `Concept` (story C1 lists it per entry). The YAML keys `is` / `is_NOT` become `is_` / `is_not` in Python (`is` is a keyword). The name index holds each canonical_id and alias, lowercased with spaces collapsed; a name owned by two concepts fails the load. `meta.kb_version` is added now (data model: meta = fingerprint + kb_version + model_tier); `model_tier` comes with E13-S04. The KB is loaded per run like the prompt and catalog (no cache).
