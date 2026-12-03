@@ -9,6 +9,9 @@
 # so system prompt + user message must fit in num_ctx - num_predict.
 # catalog_path: versioned list of resources IMG has (US-PRE-E07-S03); unknown model suggestions are dropped.
 # kb_path: concept knowledge base (US-PRE-E13-S01); its kb_version is recorded in every output.
+# tiers: models for confidence-based tiering (US-PRE-E13-S04). Tier 0 is `model` above; 1 (mid) and
+# 2 (large) stay null until a second model is chosen (Q-25). Requests that would need a higher tier
+# run on Tier 0 and the decision log records that escalation was unavailable.
 
 ollama:
   base_url: http://127.0.0.1:11434
@@ -32,3 +35,6 @@ prompts_path: ../prompts/system.yaml
 catalog_path: ../data/catalog.yaml
 kb_path: ../data/kb/concepts.yaml
 decision_log_path: ../logs/decisions.jsonl
+tiers:
+  1: null
+  2: null
