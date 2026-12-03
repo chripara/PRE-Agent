@@ -1,0 +1,10 @@
+{
+  "rubric_version": "1.0.0",
+  "aggregate": 1.0,
+  "per_fixture": {
+    "fox_snow": 1.0,
+    "hercules_gladiator": 1.0,
+    "hercules_rest": 1.0,
+    "zeus_dawn": 1.0
+  }
+}

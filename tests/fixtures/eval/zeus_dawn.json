@@ -1,0 +1,13 @@
+{
+  "input": "Zeus on Mount Olympus at dawn",
+  "must_contain": [
+    "zeus",
+    "lightning|thunderbolt",
+    "mount olympus|olympus",
+    "dawn"
+  ],
+  "must_not_contain": [
+    "generic warrior"
+  ],
+  "fake_output": "{\"positive_prompt\": \"Zeus, regal Olympian king of the gods with a flowing white beard, holding a crackling lightning bolt, on Mount Olympus at dawn\", \"negative_prompt\": \"blurry, low detail\", \"camera\": \"low angle wide shot\", \"lighting\": \"golden dawn light\", \"color\": \"white, gold and sky blue\", \"composition\": \"centered, heroic\", \"lora\": [], \"controlnet\": [], \"style_presets\": []}"
+}

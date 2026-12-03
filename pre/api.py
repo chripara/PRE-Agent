@@ -1,7 +1,7 @@
 """HTTP service of the engine (FastAPI).
 
-Endpoints: ``POST /v1/refine`` and ``GET /v1/health`` (golden and eval endpoints come with
-their stories). Rules that apply to every endpoint:
+Endpoints: ``POST /v1/refine``, ``GET /v1/health`` and ``POST /v1/eval/run`` (quality harness,
+US-PRE-E11-S01; golden endpoints come with their story). Rules that apply to every endpoint:
 - Strictly one request at a time (Q-31): a non-blocking lock; a second concurrent request
   gets 429 BUSY with ``Retry-After: 1``.
 - Errors are mapped in one place: ``PreError`` -> ``ERROR_STATUS[code]``; malformed JSON -> 400;
@@ -10,16 +10,6 @@ their stories). Rules that apply to every endpoint:
 Run: ``uvicorn pre.api:create_default_app --factory --host 127.0.0.1 --port 8080 --workers 1``
 (bound to localhost, no authentication, Q-29). ``PRE_CONFIG`` overrides the config path.
 """
-
-# >>> STORY-GUIDE  US-PRE-E11-S01 - Expansion-quality evaluation harness
-# Purpose:       Run the quality harness over HTTP.
-# Build:         POST /v1/eval/run {mode: "hash"|"semantic"} -> Report.
-# Contract:      200 Report; the CI gate calls the harness function directly in pytest, not over HTTP.
-# Pattern:       Thin handler.
-# Collaborates:  eval/harness.py.
-# Tests:         tests/test_api.py::test_eval_run_endpoint
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E11-S02 - Golden regeneration
 # Purpose:       Golden workflow over HTTP (replaces the story's --regenerate-golden flag, R3).
@@ -41,17 +31,29 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 
 from pre import health as health_module
 from pre import pipeline
+from pre.concepts.kb import load_kb
 from pre.config import Settings, load_settings
 from pre.constants import BUSY, ERROR_STATUS, INTERNAL, INVALID_INPUT
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
+from pre.eval import harness
 from pre.llm.backend import LlmBackend, OllamaBackend
 from pre.schema import PreOutput, RefineRequest
 
 DEFAULT_CONFIG = Path("config/pre.yaml")
+
+
+class EvalRequest(BaseModel):
+    """Body of ``POST /v1/eval/run``: ``live`` runs the fixtures through the model (default),
+    ``false`` scores the recorded replies (the CI mode)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    live: bool = True
 
 
 def _error(
@@ -121,6 +123,32 @@ def create_app(settings: Settings, backend: LlmBackend, log: DecisionLog) -> Fas
         pinned digest), 504 LLM_TIMEOUT.
         """
         result: dict[str, Any] = exclusive(lambda: health_module.health(settings, backend))
+        return result
+
+    @app.post("/v1/eval/run")
+    def eval_run(request: EvalRequest | None = None) -> dict[str, Any]:
+        """Run the quality harness over the eval fixtures (US-PRE-E11-S01).
+
+        Method/path: ``POST /v1/eval/run``; body ``{"live": true}`` (optional, default live).
+        Response 200: the harness report (``per_fixture`` checks and scores, ``aggregate``,
+        ``baseline``, ``passed``, ``reason``); a result below the baseline is still 200 with
+        ``passed: false``. Nothing is written. Status codes: 429 BUSY, 503 MODEL_INCOMPATIBLE,
+        502 LLM_OUTPUT_INVALID, 504 LLM_TIMEOUT (live runs only), 500 INTERNAL.
+        """
+        live = request.live if request else True
+
+        def evaluate() -> dict[str, Any]:
+            report = harness.run_eval(
+                harness.FIXTURES,
+                load_kb(settings.kb_path),
+                harness.load_baseline(harness.BASELINE),
+                backend if live else None,
+                settings,
+                harness.load_banned(harness.BANNED),
+            )
+            return report.as_dict()
+
+        result: dict[str, Any] = exclusive(evaluate)
         return result
 
     return app

@@ -1,0 +1,10 @@
+{
+  "input": "Hercules fighting in an arena as a gladiator",
+  "must_contain": [
+    "hercules",
+    "gladiator",
+    "arena"
+  ],
+  "must_not_contain": [],
+  "fake_output": "{\"positive_prompt\": \"Hercules as a gladiator in a roman arena, Nemean lion skin over his shoulders, swinging his wooden club, roaring crowd\", \"negative_prompt\": \"blurry, extra limbs\", \"camera\": \"wide action shot\", \"lighting\": \"harsh midday sun\", \"color\": \"sand, bronze and red\", \"composition\": \"dynamic diagonal\", \"lora\": [], \"controlnet\": [], \"style_presets\": []}"
+}
