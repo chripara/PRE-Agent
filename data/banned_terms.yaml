@@ -1,11 +1,6 @@
-# >>> STORY-GUIDE  US-PRE-E12-S01 - Content guardrail
-# Purpose:       Banned terms list.
-# Build:         version, terms.
-# Contract:      —
-# Pattern:       Data.
-# Collaborates:  pre/guardrail.py.
-# Tests:         tests/test_guardrail.py
-# Assumptions:   needs list from brand/safety.
-# <<< STORY-GUIDE
-
-{}
+# Banned terms for the output content guardrail (US-PRE-E12-S01) and the quality rubric
+# (US-PRE-E11-S01, check no_banned_or_duplicates). Bump version on every change.
+# terms: words or phrases matched as whole words, case-insensitively (A-17). Empty until the
+# brand/safety owner provides the list; the guardrail is off by default (config/pre.yaml).
+version: 1.0.0
+terms: []

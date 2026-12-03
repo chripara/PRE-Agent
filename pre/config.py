@@ -13,17 +13,10 @@ sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducib
 ``hardware_class`` (optional, US-PRE-E11-S03) names the machine class for the reproducibility
 envelope, e.g. ``rtx5070ti-16g/driver-576.02`` (A-15); left out or ``null``, outputs carry no
 envelope key and are compared with other runs only semantically (docs/reproducibility.md).
+``guardrail`` (optional, US-PRE-E12-S01) turns the output content guardrail on: ``enabled``
+(default false), ``policy`` (``remove`` or ``reject``) and ``terms_path`` (the banned-term list,
+``data/banned_terms.yaml``). Left out, the guardrail is off.
 """
-
-# >>> STORY-GUIDE  US-PRE-E12-S01 - Deterministic output content guardrail
-# Purpose:       Guardrail on/off and policy.
-# Build:         guardrail: enabled (default False), policy remove|reject, terms_path.
-# Contract:      GuardrailSettings.
-# Pattern:       Part of Settings.
-# Collaborates:  guardrail.py.
-# Tests:         tests/test_guardrail.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -73,6 +66,15 @@ class InferenceLock:
 
 
 @dataclass(frozen=True)
+class GuardrailSettings:
+    """Output content guardrail (US-PRE-E12-S01); off unless ``enabled``."""
+
+    enabled: bool = False
+    policy: str = "remove"
+    terms_path: Path | None = None
+
+
+@dataclass(frozen=True)
 class Settings:
     ollama: OllamaSettings
     model: ModelSettings
@@ -83,6 +85,7 @@ class Settings:
     decision_log_path: Path | None
     tiers: dict[int, ModelSettings] = field(default_factory=dict)
     hardware_class: str | None = None
+    guardrail: GuardrailSettings = field(default_factory=GuardrailSettings)
 
     def model_for(self, tier: int) -> ModelSettings:
         """Return the model of a configured tier (Tier 0 is ``model``)."""
@@ -119,6 +122,19 @@ def _inference_lock(section: dict[str, Any]) -> InferenceLock:
         raise PreError(INVALID_INPUT, f"config section 'inference' has a bad value: {exc}") from exc
 
 
+def _guardrail(section: Any, base: Path) -> GuardrailSettings:
+    data = _section({"guardrail": section}, "guardrail", {"enabled", "policy", "terms_path"})
+    if not isinstance(data["enabled"], bool) or data["policy"] not in ("remove", "reject"):
+        raise PreError(
+            INVALID_INPUT,
+            "config section 'guardrail': enabled must be true or false, policy remove or reject",
+        )
+    if data["enabled"] and not data["terms_path"]:
+        raise PreError(INVALID_INPUT, "config section 'guardrail': enabled needs a terms_path")
+    terms = (base / str(data["terms_path"])).resolve() if data["terms_path"] else None
+    return GuardrailSettings(data["enabled"], data["policy"], terms)
+
+
 def load_settings(path: Path) -> Settings:
     """Load and validate the engine configuration.
 
@@ -139,7 +155,7 @@ def load_settings(path: Path) -> Settings:
         "decision_log_path",
         "tiers",
     }
-    optional = {"hardware_class"}
+    optional = {"hardware_class", "guardrail"}
     if not isinstance(data, dict) or not expected <= set(data) <= expected | optional:
         raise PreError(
             INVALID_INPUT,
@@ -153,6 +169,7 @@ def load_settings(path: Path) -> Settings:
             INVALID_INPUT, "config key 'hardware_class' must be a non-empty string or null"
         )
     base = path.parent
+    guardrail = _guardrail(data["guardrail"], base) if "guardrail" in data else GuardrailSettings()
     ollama = _section(data, "ollama", {"base_url", "timeout_s"})
     model = _section(data, "model", {"name", "digest"})
     inference = _section(data, "inference", {f.name for f in fields(InferenceLock)})
@@ -177,4 +194,5 @@ def load_settings(path: Path) -> Settings:
         kb_path=(base / data["kb_path"]).resolve(),
         decision_log_path=(base / log_path).resolve() if log_path else None,
         hardware_class=hardware_class.strip() if hardware_class else None,
+        guardrail=guardrail,
     )
