@@ -8,6 +8,7 @@
 # inference.num_predict: most tokens the reply may have; reserved in the token budget (US-PRE-E00-S09),
 # so system prompt + user message must fit in num_ctx - num_predict.
 # catalog_path: versioned list of resources IMG has (US-PRE-E07-S03); unknown model suggestions are dropped.
+# kb_path: concept knowledge base (US-PRE-E13-S01); its kb_version is recorded in every output.
 
 ollama:
   base_url: http://127.0.0.1:11434
@@ -29,4 +30,5 @@ inference:
   think: false
 prompts_path: ../prompts/system.yaml
 catalog_path: ../data/catalog.yaml
+kb_path: ../data/kb/concepts.yaml
 decision_log_path: ../logs/decisions.jsonl

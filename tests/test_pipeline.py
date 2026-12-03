@@ -1,7 +1,7 @@
 """Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08,
 retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02, token budget US-PRE-E00-S09,
 sanitization US-PRE-E02-S04,
-catalog grounding US-PRE-E07-S03)."""
+catalog grounding US-PRE-E07-S03, KB version US-PRE-E13-S01)."""
 
 import json
 
@@ -107,6 +107,7 @@ def test_each_step_writes_decision_record(settings, log):
         ("integrity", "verified"),
         ("inference", "locked"),
         ("input", "accepted"),
+        ("kb", "loaded"),
         ("sanitize", "checked"),
         ("budget", "measured"),
         ("validate", "rejected"),
