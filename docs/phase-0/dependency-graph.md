@@ -73,7 +73,7 @@ graph LR
 | 14 | E13-S04 | Model tiering | E13-S02 | dependency | yes | in-review |
 | 15 | E13-S05 | Provenance | E13-S02, E13-S04, E00-S07 | dependency | no | in-review |
 | 16 | E11-S01 | Quality harness | BASE | quality gate | yes | in-review |
-| 17 | E11-S03 | Reproducibility envelope | E11-S01, E00-S07, E00-S08 | cycle resolution | no | todo |
+| 17 | E11-S03 | Reproducibility envelope | E11-S01, E00-S07, E00-S08 | cycle resolution | no | in-review |
 | 18 | E11-S02 | Golden regeneration | E11-S03, E00-S05 | dependency | no | todo |
 | 19 | E11-S04 | Entity eval | E11-S01, E13-S02 | dependency | yes | todo |
 | 20 | E12-S01 | Content guardrail | BASE | value (p2) | yes | todo |
