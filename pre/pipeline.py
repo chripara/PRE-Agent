@@ -6,7 +6,9 @@ How it works:
    rejected model is logged with expected/actual digest and stops the run before any
    generation); log the locked inference profile used for this run.
 3. Sanitize the user text and SSA values (US-PRE-E02-S04): control characters removed,
-   section markup escaped, instruction phrases quoted; findings logged.
+   section markup escaped, instruction phrases quoted; findings logged. Then resolve named
+   entities in the sanitized text against the KB (US-PRE-E13-S02, no model call): each span
+   gets a canonical_id or ``unknown`` and a confidence; all resolutions are logged.
 4. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
    message against ``num_ctx - num_predict``; drop optional parts in a fixed, logged order;
    fail with INVALID_INPUT (context_overflow) if the user text alone does not fit.
@@ -24,16 +26,6 @@ How it works:
    run and logged) and return ``PreOutput``.
 Later stories add their steps here (resolve, tier, guardrail...).
 """
-
-# >>> STORY-GUIDE  US-PRE-E13-S02 - Concept resolution
-# Purpose:       Resolve entities before any LLM call.
-# Build:         Call resolve() after sanitize.
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  concepts/resolver.py.
-# Tests:         tests/concepts/test_resolver.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E13-S04 - Model tiering
 # Purpose:       Pick backend by tier.
@@ -71,6 +63,7 @@ from pydantic import ValidationError
 
 from pre.catalog import check_requested, ground, load_catalog
 from pre.concepts.kb import load_kb
+from pre.concepts.resolver import resolve
 from pre.config import Settings
 from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
@@ -139,6 +132,8 @@ def run(
     log.record("kb", "loaded", kb_version=kb.kb_version, concepts=len(kb.concepts))
     lock = settings.inference
     parts = context_parts(request, prompts.text, log)
+    resolutions = resolve(parts.text, kb)
+    log.record("resolve", "resolved", resolutions=[asdict(r) for r in resolutions])
     parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
     system, user = parts.system, parts.user_message()
     errors: list[str] = []
