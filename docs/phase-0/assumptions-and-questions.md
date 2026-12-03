@@ -22,7 +22,7 @@
 | A-13 | "Contradiction" = output contains an `is_NOT` term of a resolved entity; E11-S01: also a fixture `must_not_contain` term; a term the user text names is not a contradiction (A-24); CI scores recorded replies, the real model only with `--live` | E11-S01 | medium |
 | A-14 | Golden approval is a separate CLI command run by a person; R3/E11-S02: a separate `POST /v1/golden/approve` call with the approver's name (no authentication, localhost, Q-29) | E11-S02 | low |
 | A-15 | Hardware class = arch + build flags string in config; E11-S03: optional `hardware_class` string in `config/pre.yaml`, written by hand as GPU + VRAM + driver (e.g. `rtx5070ti-16g/driver-576.02`); Ollama version comes from the fingerprint; null = no envelope key, semantic checks only | E11-S03 | low |
-| A-16 | (R2) Entity eval passes if >= 2 `is` terms present (all if fewer than 2) and no `is_NOT` | E11-S04 | medium |
+| A-16 | (R2) Entity eval passes if >= 2 `is` terms present (all if fewer than 2) and no `is_NOT`; E11-S04: case-insensitive substrings, an `is_NOT` term the user names is allowed (A-24); failure is logged and escalation is unavailable (Q-25), no same-prompt retry | E11-S04 | medium |
 | A-17 | Guardrail: whole-word, case-insensitive | E12-S01 | low |
 | A-18 | KB is a YAML file; E13-S01: first entries Zeus and Hercules only, more to be curated by the TD | E13-S01 | medium |
 | A-19 | Gazetteer + capitalized spans instead of NER model; E13-S02: function words trimmed from capitalized runs, so sentence-initial common words are skipped but unknown names are kept; confidence weights exact 1.0, alias 0.95, embedding threshold 0.85 | E13-S02 | medium |
