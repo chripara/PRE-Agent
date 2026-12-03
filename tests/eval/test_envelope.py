@@ -118,7 +118,10 @@ def test_cross_envelope_fails_on_rubric(kb):
     result = conformance(EXPECTED, wrong, "a/1", "b/2", FIXTURE, kb)
 
     assert (result.mode, result.passed) == ("semantic", False)
-    assert result.problems == ["no_contradiction: generic warrior"]
+    assert result.problems == [
+        "no_contradiction: generic warrior",
+        "entity_interpretation: zeus missing god of thunder, lightning bolt, bearded",
+    ]
 
 
 def test_cross_envelope_fails_on_schema(kb):

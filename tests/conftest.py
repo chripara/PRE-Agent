@@ -37,7 +37,7 @@ entries:
   - canonical_id: zeus
     aliases: [Zeus]
     category: greek_deity
-    is: [god of thunder, lightning bolt]
+    is: [god of thunder, lightning bolt, bearded]
     is_NOT: [generic warrior]
     confidence: 1.0
 """

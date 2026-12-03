@@ -118,6 +118,7 @@ def test_each_step_writes_decision_record(settings, log):
         ("validate", "rejected"),
         ("validate", "accepted"),
         ("catalog", "grounded"),
+        ("entity_check", "passed"),
         ("output", "returned"),
     ]
     assert len({r["run_id"] for r in log.records}) == 1

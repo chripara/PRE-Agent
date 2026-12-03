@@ -77,7 +77,7 @@ def test_block_in_context_and_user_text_unchanged(settings, log):
     assert data["text"] == text
     assert (
         data["grounding"]
-        == "AUTHORITATIVE CONCEPT: zeus (Zeus) | is: god of thunder, lightning bolt"
+        == "AUTHORITATIVE CONCEPT: zeus (Zeus) | is: god of thunder, lightning bolt, bearded"
     )
     record = next(r for r in log.records if r["step"] == "grounding")
     assert record["decision"] == "built"

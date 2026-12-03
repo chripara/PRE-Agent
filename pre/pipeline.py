@@ -32,6 +32,12 @@ How it works:
    US-PRE-E13-S04; the KB is loaded once per run and logged) and ``entities``, one provenance
    entry per resolved span (US-PRE-E13-S05: source, confidence, kb_version, model_tier,
    seed), and return ``PreOutput``.
+9. Check the interpretation of every KB-resolved entity (US-PRE-E11-S04,
+   ``pre.eval.entity_check``): at least two ``is`` attributes present and no ``is_NOT``. The
+   result is logged (``entity_check passed`` or ``failed`` with the missing and violating
+   attributes). A failure would escalate to a higher tier; only Tier 0 exists (Q-25), so it is
+   logged as ``escalation_unavailable`` and the output is returned. It is not retried: with the
+   locked greedy profile the same prompt gives the same reply.
 Later stories add their steps here (guardrail...).
 """
 
@@ -59,6 +65,7 @@ from pre.config import Settings
 from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
+from pre.eval.entity_check import check as check_entities
 from pre.llm.backend import LlmBackend
 from pre.llm.budget import ContextParts, fit
 from pre.llm.extract import extract_json
@@ -202,6 +209,17 @@ def run(
             entities=entities,
         )
         output = ground(output, catalog, request.controls, log)
+        interpretation = check_entities(expansion, resolutions, kb, parts.text)
+        if interpretation.passed:
+            log.record("entity_check", "passed", concepts=len(grounding.concepts))
+        else:
+            log.record(
+                "entity_check",
+                "failed",
+                missing=interpretation.missing,
+                violating=interpretation.violating,
+            )
+            log.record("entity_check", "escalation_unavailable", tier=choice.tier)
         log.record("output", "returned", model=settings.model.name)
         return output
     raise PreError(
