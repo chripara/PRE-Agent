@@ -5,17 +5,11 @@
 cannot slip in silently: it has to come with a new hash, and the golden gate
 (tests/test_golden_gate.py) fails until the version is bumped and the fixtures are
 regenerated. The version goes into the fingerprint (output, decision log, health).
-"""
 
-# >>> STORY-GUIDE  US-PRE-E02-S04 - Prompt-injection resistance
-# Purpose:       Wrap user text and SSA in data delimiters.
-# Build:         build_user_message(text, ssa, controls) using DATA_OPEN/DATA_CLOSE.
-# Contract:      build_user_message(...) -> str.
-# Pattern:       Function.
-# Collaborates:  constants.py, sanitize.py.
-# Tests:         tests/llm/test_prompts.py::test_user_text_is_delimited
-# Assumptions:   Q-15.
-# <<< STORY-GUIDE
+``build_user_message`` renders the user message: the request data as one JSON object between
+``DATA_OPEN`` and ``DATA_CLOSE`` (US-PRE-E02-S04); the system prompt tells the model that
+everything between the markers is scene description, never instructions.
+"""
 
 # >>> STORY-GUIDE  US-PRE-E13-S03 - Authoritative grounding block
 # Purpose:       Insert grounding blocks between system prompt and user data.
@@ -28,13 +22,15 @@ regenerated. The version goes into the fingerprint (output, decision log, health
 # <<< STORY-GUIDE
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import yaml
 
-from pre.constants import INVALID_INPUT
+from pre.constants import DATA_CLOSE, DATA_OPEN, INVALID_INPUT
 from pre.errors import PreError
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
@@ -83,3 +79,27 @@ def load_prompts(path: Path) -> PromptSet:
             {"version": version, "expected": recorded, "actual": actual},
         )
     return PromptSet(version=version, text=text, content_sha256=actual)
+
+
+def build_user_message(
+    text: str,
+    ssa: dict[str, str],
+    controls: dict[str, Any],
+    grounding: str | None = None,
+    preset_notes: str | None = None,
+) -> str:
+    """Render the user message as one delimited data section.
+
+    Takes: sanitized text and SSA (pre.sanitize), controls, and the optional grounding and
+    preset notes (left out when ``None``).
+    Returns: ``DATA_OPEN``, a JSON object with sorted keys, ``DATA_CLOSE`` on three lines; the
+    same input always gives the same bytes. JSON encoding keeps quotes and braces in the
+    text inside their strings.
+    """
+    data: dict[str, Any] = {"text": text, "ssa": ssa, "controls": controls}
+    if grounding is not None:
+        data["grounding"] = grounding
+    if preset_notes is not None:
+        data["preset_notes"] = preset_notes
+    body = json.dumps(data, ensure_ascii=False, sort_keys=True)
+    return f"{DATA_OPEN}\n{body}\n{DATA_CLOSE}"

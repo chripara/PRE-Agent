@@ -5,27 +5,20 @@ How it works:
 2. Verify the model and log the runtime fingerprint, including prompt version and seed (a
    rejected model is logged with expected/actual digest and stops the run before any
    generation); log the locked inference profile used for this run.
-3. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
+3. Sanitize the user text and SSA values (US-PRE-E02-S04): control characters removed,
+   section markup escaped, instruction phrases quoted; findings logged.
+4. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
    message against ``num_ctx - num_predict``; drop optional parts in a fixed, logged order;
    fail with INVALID_INPUT (context_overflow) if the user text alone does not fit.
-4. Ask the backend for JSON constrained to the ``LlmExpansion`` schema (US-PRE-E00-S06);
+5. Ask the backend for JSON constrained to the ``LlmExpansion`` schema (US-PRE-E00-S06);
    extract the first JSON object from the reply, ignoring formatting noise (US-PRE-E10-S02;
-   more than one object is logged, the first wins), and validate it.
-5. A reply with no JSON object, or one that fails validation (what the grammar cannot
+   more than one object is logged, the first wins), and validate it. The user data goes in a
+   delimited data section the system prompt marks as scene description only.
+6. A reply with no JSON object, or one that fails validation (what the grammar cannot
    express, e.g. a value range), is retried once; then LLM_OUTPUT_INVALID.
-6. Add ``meta`` (the fingerprint) and return ``PreOutput``.
+7. Add ``meta`` (the fingerprint) and return ``PreOutput``.
 Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
 """
-
-# >>> STORY-GUIDE  US-PRE-E02-S04 - Prompt-injection resistance
-# Purpose:       Sanitize before building the context.
-# Build:         Call sanitize() first; log findings.
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  sanitize.py.
-# Tests:         tests/test_sanitize.py::test_adversarial_suite
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E07-S03 - Catalog grounding
 # Purpose:       Ground resources after validation.
@@ -91,15 +84,26 @@ from pre.llm.extract import extract_json
 from pre.llm.grammar import build_format
 from pre.llm.integrity import fingerprint
 from pre.llm.prompts import load_prompts
+from pre.sanitize import sanitize
 from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
 
 MAX_ATTEMPTS = 2
 
 
-def context_parts(request: RefineRequest, system: str) -> ContextParts:
-    """Collect the context of one request (system prompt, text, controls, SSA)."""
+def context_parts(request: RefineRequest, system: str, log: DecisionLog) -> ContextParts:
+    """Collect the context of one request with text and SSA values sanitized.
+
+    Logs one ``sanitize checked`` record with the findings per field (empty when clean).
+    """
+    text = sanitize(request.text)
+    ssa = {key: sanitize(value) for key, value in request.ssa.items()}
+    findings = {"text": text.findings} | {f"ssa.{k}": r.findings for k, r in ssa.items()}
+    log.record("sanitize", "checked", findings={k: v for k, v in findings.items() if v})
     return ContextParts(
-        system=system, text=request.text, controls=request.controls.model_dump(), ssa=request.ssa
+        system=system,
+        text=text.text,
+        controls=request.controls.model_dump(),
+        ssa={key: result.text for key, result in ssa.items()},
     )
 
 
@@ -131,7 +135,8 @@ def run(
     log.record("inference", "locked", **asdict(settings.inference))
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
     lock = settings.inference
-    parts = fit(context_parts(request, prompts.text), lock.num_ctx, lock.num_predict, backend, log)
+    parts = context_parts(request, prompts.text, log)
+    parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
     system, user = parts.system, parts.user_message()
     errors: list[str] = []
     schema = build_format()
