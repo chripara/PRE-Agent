@@ -18,6 +18,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Concept resolution (US-PRE-E13-S02): before the model runs, names in the text are matched to the KB (exact id, alias, or `unknown` for capitalized names it does not know), each with a confidence; the matches are logged.
 - Grounding block (US-PRE-E13-S03): what the KB says about each matched figure (what it is and is not) is given to the model as authoritative; your own words still come first, and the KB never changes the scene you wrote.
 - Model tiering (US-PRE-E13-S04): each request gets a model tier from how well the KB knows its names (0 small, 1 mid, 2 large); the tier is in every output. Only Tier 0 exists today, so higher tiers are logged as unavailable.
+- Provenance (US-PRE-E13-S05): the output lists each name it found, where it is in the text, what it was matched to, whether the KB, your text or the model decided its meaning, and the KB version, tier and seed used.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
