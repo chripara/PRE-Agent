@@ -30,6 +30,7 @@
 | A-21 | (R2) Rope parameters are fixed by the model digest (not Ollama options) | E00-S08 | low |
 | A-22 | (R2) Target OS is Windows 11 x64 (repo path is a Windows path) | all | medium |
 | A-23 | (R2) `qwen3:14b` with `think: false`, `num_ctx` 8192 | E00-S05..S09 | high |
+| A-24 | E13-S03: an `is_NOT` item named in the user text (whole words, case-insensitive) is left out of the grounding block; contradictions with `is` items are left to the prompt's priority rule | E13-S03 | low |
 
 ## Questionnaire
 | Q-id | Question | Context | Recommended answer | Your answer |

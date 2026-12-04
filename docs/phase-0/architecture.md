@@ -44,7 +44,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
 | pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
-| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget; E02-S04: sanitize; E07-S03: requested check before generation, catalog grounding after validation; E13-S01: KB loaded and logged, kb_version in meta; E13-S02: resolve after sanitize, logged) |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget; E02-S04: sanitize; E07-S03: requested check before generation, catalog grounding after validation; E13-S01: KB loaded and logged, kb_version in meta; E13-S02: resolve after sanitize, logged; E13-S03: grounding block into the context, logged) |
 | pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint, E13-S01: Meta.kb_version) |
 | pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock, E00-S09: num_predict, E07-S03: catalog_path, E13-S01: kb_path) |
 | pre/errors.py | errors | PreError | BASE | yes | real |
@@ -58,19 +58,19 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | real (E00-S06) |
 | pre/llm/output.schema.json | data | checked-in decoding schema (drift test) | E00-S06 | no | real (E00-S06) |
 | pre/llm/integrity.py | engine | model digest check, fingerprint | E00-S07 | no | real (E00-S07) |
-| pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (E00-S05): load_prompts, PromptSet; (E02-S04): build_user_message |
+| pre/llm/prompts.py | repo | load/verify templates, build context | BASE, E00-S05, E02-S04, E01-S06, E13-S03 | yes | real (E00-S05): load_prompts, PromptSet; (E02-S04): build_user_message; (E13-S03): grounding field documented |
 | pre/llm/budget.py | engine | token budget and reduction | E00-S09 | no | real (E00-S09) |
 | pre/llm/extract.py | engine | JSON extraction | E10-S02 | no | real (E10-S02) |
 | pre/concepts/kb.py | repo | load KB | E13-S01, E13-S02, E11-S04 | yes | real (E13-S01: load_kb, KnowledgeBase.lookup) |
 | pre/concepts/resolver.py | engine | spans -> concepts | E13-S02 | no | real (E13-S02: resolve, Resolution, Embedder protocol) |
-| pre/concepts/grounding.py | engine | grounding block text | E13-S03 | no | stub |
+| pre/concepts/grounding.py | engine | grounding block text | E13-S03 | no | real (E13-S03: grounding_block, Grounding) |
 | pre/concepts/tiering.py | engine | tier router | E13-S04 | no | stub |
 | pre/eval/rubric.py | engine | rubric checks | E11-S01 | no | stub |
 | pre/eval/harness.py | service | run fixtures, score, compare baseline | E11-S01, E11-S03 | no | stub |
 | pre/eval/envelope.py | engine | envelope key | E11-S03, E11-S02 | no | stub |
 | pre/eval/golden.py | service | regenerate, diff, approve | E11-S02 | no | stub |
 | pre/eval/entity_check.py | engine | is / is_NOT check | E11-S04 | no | stub |
-| prompts/system.yaml | data | system prompt + version | E00-S05, E01-S06, E02-S04, E13-S03 | yes | real (BASE text, E00-S05 version + hash, E02-S04 data rule, 1.1.0; E01-S06 entity rule, 1.2.0) |
+| prompts/system.yaml | data | system prompt + version | E00-S05, E01-S06, E02-S04, E13-S03 | yes | real (BASE text, E00-S05 version + hash, E02-S04 data rule, 1.1.0; E01-S06 entity rule, 1.2.0; E13-S03 grounding priority rule, 1.3.0) |
 | data/catalog.yaml | data | valid resources | E07-S03 | yes | real shape, placeholder ids (Q-32) |
 | data/banned_terms.yaml | data | guardrail list | E12-S01 | no | stub |
 | data/kb/concepts.yaml | data | KB entries | E13-S01 | yes | real (E13-S01: kb_version 1.0.0, zeus, hercules) |
@@ -114,3 +114,4 @@ docs/                phase-0/, run-log/, reproducibility.md
 - E01-S06: the entity rule names no figure and lists no attributes, so the real-model fixtures (Hercules, Zeus) test the model's own knowledge, not text copied from the prompt. The production prompt the story formalizes is not available (Q-1), so the rule is written from the story text. The guide block in `tests/fixtures/README.guide.md` was replaced by the shared contract and each folder's extra fields (file kept under its name, so no file is deleted); `entities/` adds `expect` and `a|b` alternatives. `prompt_version` 1.2.0, golden header regenerated.
 - E13-S01: `kb_version` lives once at file level and is copied into each `Concept` (story C1 lists it per entry). The YAML keys `is` / `is_NOT` become `is_` / `is_not` in Python (`is` is a keyword). The name index holds each canonical_id and alias, lowercased with spaces collapsed; a name owned by two concepts fails the load. `meta.kb_version` is added now (data model: meta = fingerprint + kb_version + model_tier); `model_tier` comes with E13-S04. The KB is loaded per run like the prompt and catalog (no cache).
 - E13-S02: "NER" is a gazetteer of KB ids and aliases plus capitalized spans with leading and trailing function words trimmed (A-19, Q-7); no new library. `Resolution` also carries `start`/`end` so E13-S05 can report spans. Confidence = KB confidence x method weight (exact 1.0, alias 0.95), or x cosine similarity for the embedding fallback (threshold 0.85). The fallback takes an `Embedder` (protocol) instead of a new `LlmBackend.embed` method, because no embedding model is chosen (Q-26) and the pipeline passes none; an Ollama embedder comes with that choice. Resolution runs on the sanitized text, after the sanitize step and before the token budget.
+- E13-S03: the block goes into the existing `grounding` field of the JSON data section (E02-S04, E00-S09), not into the system prompt, so the system prompt stays fixed and versioned and the budget can drop the block (Q-12). The user cannot forge the field, because the user text is always a JSON string value. Line format follows the guide proposal, plus the concept's names in brackets. C3 is enforced in code as well as in the prompt: an `is_NOT` item that the user text names (whole words, case-insensitive) is left out and logged in `skipped`. `grounding_block` takes the user text as a third argument for that (the guide had two). `is` items are not filtered: "beardless Zeus" against "bearded" is left to the prompt's priority rule. `prompt_version` 1.3.0, golden header regenerated.

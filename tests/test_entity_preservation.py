@@ -2,8 +2,8 @@
 
 The system prompt carries the rule (C1); the fixtures in tests/fixtures/entities/ check the
 expanded ``positive_prompt`` by keyword presence (A-10): Hercules and Zeus keep their iconic
-attributes, and a generic stand-in expansion fails (C2). KB authority (C4) comes with
-US-PRE-E13-S03 (Q-9).
+attributes, and a generic stand-in expansion fails (C2). KB authority (C4) is delivered by
+US-PRE-E13-S03 (Q-9): see tests/concepts/test_grounding.py.
 """
 
 import json
