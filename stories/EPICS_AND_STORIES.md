@@ -242,3 +242,14 @@ Externalize entity knowledge so interpretation correctness no longer depends on 
   - Output records, per resolved entity: `source` (kb | model | user), `confidence`, `kb_version`, `model_tier`, and the `seed` used.
   - Provenance is sufficient to reproduce the interpretation given the same KB version and runtime fingerprint (links to US-PRE-E00-S07).
   - Maps to proposed FR-PRE-032.
+
+### US-PRE-E13-S06: Multi-model tiers (small / mid / large) to demonstrate tiering
+- priority_weight: 83 · estimate: 1–2 d · phase: p1
+- As an SRE, I want each tier to run its own pinned model, so that the tiering of US-PRE-E13-S04 can be demonstrated and measured on the target PC.
+- Acceptance criteria:
+  - Config has three tiers: Tier 0 small (`qwen3:4b`), Tier 1 mid (`qwen3:8b`), Tier 2 large (`qwen3:14b`); each tier is `{name, digest}` or null.
+  - The chosen tier's model does the token count and the generation; its fingerprint and the tier are in the output and the log.
+  - A higher tier is verified against its pinned digest before it runs; a missing or different digest fails closed (MODEL_INCOMPATIBLE) before any generation. A Tier 0 request does not need the other digests.
+  - Health reports each configured tier (fingerprint or error).
+  - A demo test (opt-in, real models) runs one request per tier: a fully known name -> Tier 0, a partial KB entry -> Tier 1, an unknown name -> Tier 2.
+  - Maps to proposed FR-PRE-031.

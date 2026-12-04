@@ -11,7 +11,7 @@ Two outputs are expected to be identical only when all five values match; all of
 
 | Part | Source |
 |---|---|
-| `model_sha256` | Ollama digest of the pinned model (US-PRE-E00-S07) |
+| `model_sha256` | Ollama digest of the pinned model (US-PRE-E00-S07); with tiers (US-PRE-E13-S06) the model of the tier that generated, so each tier has its own envelope |
 | `quantization` | Ollama model details |
 | `runtime_version` | Ollama version (replaces the story's llama-cpp version, Q-23) |
 | `prompt_version` | `prompts/system.yaml` (semver; text pinned by `content_sha256`) |

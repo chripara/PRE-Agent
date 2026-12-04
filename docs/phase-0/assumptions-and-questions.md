@@ -26,7 +26,7 @@
 | A-17 | Guardrail: whole-word, case-insensitive; E12-S01: regex word boundaries, applied to positive_prompt and the four descriptive fields, not to negative_prompt | E12-S01 | low |
 | A-18 | KB is a YAML file; E13-S01: first entries Zeus and Hercules only, more to be curated by the TD | E13-S01 | medium |
 | A-19 | Gazetteer + capitalized spans instead of NER model; E13-S02: function words trimmed from capitalized runs, so sentence-initial common words are skipped but unknown names are kept; confidence weights exact 1.0, alias 0.95, embedding threshold 0.85 | E13-S02 | medium |
-| A-20 | Tier thresholds 0.9 / 0.6; only Tier 0 configured; E13-S04: any resolved entity below 0.9 asks for Tier 1 (0.6 only names the band), an unknown name for Tier 2; a configured Tier 1/2 is rejected until Q-25 adds a model | E13-S04 | low |
+| A-20 | Tier thresholds 0.9 / 0.6; only Tier 0 configured; E13-S04: any resolved entity below 0.9 asks for Tier 1 (0.6 only names the band), an unknown name for Tier 2; E13-S06: Tier 0 qwen3:4b, Tier 1 qwen3:8b, Tier 2 qwen3:14b, each verified by its own digest | E13-S04, E13-S06 | low |
 | A-21 | (R2) Rope parameters are fixed by the model digest (not Ollama options) | E00-S08 | low |
 | A-22 | (R2) Target OS is Windows 11 x64 (repo path is a Windows path) | all | medium |
 | A-23 | (R2) `qwen3:14b` with `think: false`, `num_ctx` 8192 | E00-S05..S09 | high |
@@ -64,7 +64,7 @@
 | Q-22 | Target OS: Windows 11 x64? | Repo is on a Windows path | Yes | Yes (R3) |
 | Q-23 | Fingerprint: replace `llama_cpp_version` with `runtime` ("ollama") + `runtime_version`; `model_sha256` = Ollama model digest? | Stories assume llama-cpp; Ollama hides its llama.cpp version | Yes | Yes (R3) |
 | Q-24 | Token counting: exact dry call (`num_predict: 0`, read `prompt_eval_count`) or a conservative estimate (chars / 3)? | Ollama has no tokenize endpoint | Exact dry call | Exact (R3) |
-| Q-25 | `qwen3:14b` as the only tier for now (tiers 1/2 empty, escalation logged as unavailable)? Add `granite4.2:8b` later as a faster Tier 0? | E13-S04 wants tiers; one 16 GB GPU holds one model at a time comfortably | Yes, single tier now | Yes (R3) |
+| Q-25 | `qwen3:14b` as the only tier for now (tiers 1/2 empty, escalation logged as unavailable)? Add `granite4.2:8b` later as a faster Tier 0? | E13-S04 wants tiers; one 16 GB GPU holds one model at a time comfortably | Yes, single tier now | Yes (R3); E13-S06 (user request): three tiers qwen3:4b / 8b / 14b to demonstrate tiering; automatic re-run on a higher tier after an entity_check failure still open |
 | Q-26 | Embedding model for the fallback (Q-8), e.g. an Ollama embedding model? | Needed only for fuzzy matches | Keep off until you choose one | Yes, off (R3) |
 | Q-27 | Please run `ollama --version` and `nvidia-smi` on your PC and paste the output | I can't run commands on Windows from here; Blackwell needs a recent driver and Ollama | Ollama with RTX 50 support, driver 570 or newer | Ollama 0.40.19; KMD 621.40; CUDA UMD 13.5 (R3) |
 | Q-28 | Python version on your PC? | Manifest pins 3.13 | 3.13 | 3.11.8 -> manifest re-pinned to 3.11 (R3) |
