@@ -2,16 +2,19 @@
 # ollama: local Ollama server (environment.md); model: Ollama tag of the default model (A-23).
 # model.digest: the sha256 digest Ollama reports for that tag (US-PRE-E00-S07). Requests and health
 # fail with MODEL_INCOMPATIBLE until it is set (fail closed, Q-13). Get it after `ollama pull` with:
-#   curl -s http://127.0.0.1:11434/api/tags   (the 'digest' of the entry named qwen3:14b)
+#   curl -s http://127.0.0.1:11434/api/tags   (the 'digest' of the entry named qwen3:4b; same for the tiers)
 # inference: the locked reproducible profile (US-PRE-E00-S08), sent with every request and logged
 # per run; see docs/reproducibility.md. Ollama itself must run with OLLAMA_NUM_PARALLEL=1.
 # inference.num_predict: most tokens the reply may have; reserved in the token budget (US-PRE-E00-S09),
 # so system prompt + user message must fit in num_ctx - num_predict.
 # catalog_path: versioned list of resources IMG has (US-PRE-E07-S03); unknown model suggestions are dropped.
 # kb_path: concept knowledge base (US-PRE-E13-S01); its kb_version is recorded in every output.
-# tiers: models for confidence-based tiering (US-PRE-E13-S04). Tier 0 is `model` above; 1 (mid) and
-# 2 (large) stay null until a second model is chosen (Q-25). Requests that would need a higher tier
-# run on Tier 0 and the decision log records that escalation was unavailable.
+# tiers: models for confidence-based tiering (US-PRE-E13-S04, US-PRE-E13-S06). Tier 0 is `model` above
+# (small, qwen3:4b); 1 is mid (qwen3:8b), 2 is large (qwen3:14b). Each is null (not configured: requests
+# that would need it run on the highest configured tier below and the log says escalation was
+# unavailable) or {name, digest}. A tier's digest is checked before that tier runs, so a request routed
+# to a tier whose digest is null fails with MODEL_INCOMPATIBLE (fail closed). Pull all three with
+# `ollama pull qwen3:4b`, `ollama pull qwen3:8b`, `ollama pull qwen3:14b`.
 # hardware_class (optional): this machine's class for the reproducibility envelope (US-PRE-E11-S03),
 # GPU + VRAM + driver, e.g. "rtx5070ti-16g/driver-576.02" (A-15; the Ollama version is already in the
 # fingerprint). null = no envelope key: golden outputs are then checked by schema + rubric only.
@@ -23,7 +26,7 @@ ollama:
   base_url: http://127.0.0.1:11434
   timeout_s: 120
 model:
-  name: qwen3:14b
+  name: qwen3:4b
   digest: null
 inference:
   num_thread: 8
@@ -42,8 +45,12 @@ catalog_path: ../data/catalog.yaml
 kb_path: ../data/kb/concepts.yaml
 decision_log_path: ../logs/decisions.jsonl
 tiers:
-  1: null
-  2: null
+  1:
+    name: qwen3:8b
+    digest: null
+  2:
+    name: qwen3:14b
+    digest: null
 hardware_class: null
 guardrail:
   enabled: false

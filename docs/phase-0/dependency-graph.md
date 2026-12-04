@@ -12,12 +12,14 @@ graph TD
   S07[E00-S07 integrity] ; S08[E00-S08 config lock] ; S05[E00-S05 prompt versioning]
   S06[E00-S06 grammar] ; S09[E00-S09 token budget] ; X02[E10-S02 extraction]
   I04[E02-S04 injection] ; C03[E07-S03 catalog] ; N06[E01-S06 entity rule]
-  K1[E13-S01 KB] ; K2[E13-S02 resolver] ; K3[E13-S03 grounding] ; K4[E13-S04 tiering] ; K5[E13-S05 provenance]
+  K1[E13-S01 KB] ; K2[E13-S02 resolver] ; K3[E13-S03 grounding] ; K4[E13-S04 tiering] ; K5[E13-S05 provenance] ; K6[E13-S06 multi-model tiers]
   Q1[E11-S01 harness] ; Q3[E11-S03 envelope] ; Q2[E11-S02 golden] ; Q4[E11-S04 entity eval] ; G1[E12-S01 guardrail]
   BASE -.-> S07 & S08 & S05 & S06 & S09 & C03 & G1 & I04
   S07 -.-> S05
   S06 --> X02
   S06 --> I04
+  K4 --> K6
+  S07 -.-> K6
   S05 -.-> N06
   K1 --> K2 --> K3
   K2 --> K4
@@ -77,5 +79,6 @@ graph LR
 | 18 | E11-S02 | Golden regeneration | E11-S03, E00-S05 | dependency | no | in-review |
 | 19 | E11-S04 | Entity eval | E11-S01, E13-S02 | dependency | yes | in-review |
 | 20 | E12-S01 | Content guardrail | BASE | value (p2) | yes | in-review |
+| 21 | E13-S06 | Multi-model tiers (demo) | E13-S04, E00-S07 | value (user request) | no | in-review |
 
 Sequential by default; "parallel-safe" is information only.

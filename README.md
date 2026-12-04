@@ -1,7 +1,7 @@
 # Prompt Refinement Engine (PRE)
 
 ## What it is
-A local HTTP service that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (default model `qwen3:14b`). Used by authors, technical directors, SREs and QA.
+A local HTTP service that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (three model tiers: `qwen3:4b` by default, `qwen3:8b` and `qwen3:14b` for names the knowledge base knows less well). Used by authors, technical directors, SREs and QA.
 
 ## What it does now
 - Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry when the reply has no JSON object or fails validation); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
@@ -17,7 +17,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Concept knowledge base (US-PRE-E13-S01): `data/kb/concepts.yaml` holds one versioned description per known figure (iconic attributes and common confusions); its `kb_version` is in every output. Names in the text are matched to it from E13-S02 on.
 - Concept resolution (US-PRE-E13-S02): before the model runs, names in the text are matched to the KB (exact id, alias, or `unknown` for capitalized names it does not know), each with a confidence; the matches are logged.
 - Grounding block (US-PRE-E13-S03): what the KB says about each matched figure (what it is and is not) is given to the model as authoritative; your own words still come first, and the KB never changes the scene you wrote.
-- Model tiering (US-PRE-E13-S04): each request gets a model tier from how well the KB knows its names (0 small, 1 mid, 2 large); the tier is in every output. Only Tier 0 exists today, so higher tiers are logged as unavailable.
+- Model tiering (US-PRE-E13-S04): each request gets a model tier from how well the KB knows its names (0 small, 1 mid, 2 large); the tier is in every output. Since US-PRE-E13-S06 each tier has its own model (qwen3:4b, 8b, 14b), checked against its pinned digest before it runs.
 - Provenance (US-PRE-E13-S05): the output lists each name it found, where it is in the text, what it was matched to, whether the KB, your text or the model decided its meaning, and the KB version, tier and seed used.
 - Quality harness (US-PRE-E11-S01): a rule-based score (subject kept, no contradiction, all fields filled, negatives, no repeats) for a set of eval fixtures; tests fail when the score drops below `eval/baseline.json`. Run it against the real model with `python -m pre.eval.harness --live` or `POST /v1/eval/run`.
 - Reproducibility envelope (US-PRE-E11-S03): identical bytes are promised only on the same model, Ollama version, prompt, settings and machine class; set `hardware_class` in `config/pre.yaml` to name yours. Other machines are checked for the same meaning instead (`python -m pre.eval.harness --golden`).
@@ -40,9 +40,9 @@ See [docs/phase-0/overview.md](docs/phase-0/overview.md).
 `POST /v1/refine` (api) -> `pipeline.run()` -> sanitize -> resolve concepts -> tier -> build prompt -> LLM (grammar) -> extract -> validate -> catalog -> guardrail -> output. Details: [architecture](docs/phase-0/architecture.md), [data model](docs/phase-0/data-model.md).
 
 ## Getting started
-- Requirements: Python 3.11; for real inference an NVIDIA GPU (target RTX 5070 Ti, 16 GB) with a current driver, and Ollama running locally with `OLLAMA_NUM_PARALLEL=1` and `ollama pull qwen3:14b` (see [environment](docs/phase-0/environment.md)).
+- Requirements: Python 3.11; for real inference an NVIDIA GPU (target RTX 5070 Ti, 16 GB) with a current driver, and Ollama running locally with `OLLAMA_NUM_PARALLEL=1` and `ollama pull qwen3:4b`, `ollama pull qwen3:8b`, `ollama pull qwen3:14b` (see [environment](docs/phase-0/environment.md)).
 - Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` .
-- Configure: `config/pre.yaml`; the system prompt is `prompts/system.yaml` (after editing `text`, bump `prompt_version` and set the new `content_sha256`). Set `model.digest` to the digest Ollama reports for the model (`curl -s http://127.0.0.1:11434/api/tags`, field `digest` of `qwen3:14b`); until then refine and health answer 503 `MODEL_INCOMPATIBLE` (fail closed).
+- Configure: `config/pre.yaml`; the system prompt is `prompts/system.yaml` (after editing `text`, bump `prompt_version` and set the new `content_sha256`). Set `model.digest` to the digest Ollama reports for the model (`curl -s http://127.0.0.1:11434/api/tags`, field `digest` of `qwen3:4b`), and `tiers.1.digest` / `tiers.2.digest` for `qwen3:8b` / `qwen3:14b`; until then refine and health answer 503 `MODEL_INCOMPATIBLE` (fail closed), and a request routed to a tier without a digest fails the same way.
 - Run: `uvicorn pre.api:create_default_app --factory --host 127.0.0.1 --port 8080 --workers 1` (config: `config/pre.yaml`, override with `PRE_CONFIG`), then `POST /v1/refine` with `{"text": "Zeus on Olympus at dawn"}`.
 - Test: `pytest` (real-model tests with Ollama running: `pytest -m model`, e.g. the 20-run repeatability check). CI: `.github/workflows/ci.yml`. After changing `LlmExpansion` in `pre/schema.py`, regenerate the decoding schema: `python -m pre.llm.grammar`. Lint: `ruff check . && ruff format --check . && mypy pre`.
 - Database migrations: none (no database).

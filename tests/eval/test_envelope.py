@@ -171,7 +171,7 @@ def test_project_golden_conforms_across_envelopes(settings):
     cases = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(GOLDEN.glob("*.json"))]
     replies = [json.dumps(case["expected"]) for case in cases]
     backend = FakeBackend(replies, version="0.40.19", models=MODELS)
-    run_settings = replace(real, model=settings.model, decision_log_path=None)
+    run_settings = replace(real, model=settings.model, tiers={}, decision_log_path=None)
 
     results = check_golden(GOLDEN, load_kb(real.kb_path), run_settings, backend)
 

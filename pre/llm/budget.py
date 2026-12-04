@@ -57,20 +57,26 @@ def _present(parts: ContextParts, name: str) -> bool:
 
 
 def fit(
-    parts: ContextParts, n_ctx: int, reserved: int, backend: LlmBackend, log: DecisionLog
+    parts: ContextParts,
+    n_ctx: int,
+    reserved: int,
+    backend: LlmBackend,
+    log: DecisionLog,
+    model: str | None = None,
 ) -> ContextParts:
     """Return the parts that fit into the context window, dropping optional parts if needed.
 
     Does: one exact token count per candidate (``backend.count_tokens``; at most five calls,
     more than one only when over budget); logs ``budget measured`` and one ``budget dropped``
     record per removed part.
-    Takes: the full parts, ``num_ctx``, the tokens reserved for the reply, backend, log.
+    Takes: the full parts, ``num_ctx``, the tokens reserved for the reply, backend, log, and the
+    model tag that will generate (``None`` = Tier 0; US-PRE-E13-S06, tokenizers differ).
     Returns: the parts to send (unchanged when they fit).
     Fails with: ``INVALID_INPUT`` (``details``: reason ``context_overflow``, tokens, limit)
     when the system prompt and the user text alone exceed ``n_ctx - reserved``.
     """
     limit = n_ctx - reserved
-    tokens = backend.count_tokens(parts.system, parts.user_message())
+    tokens = backend.count_tokens(parts.system, parts.user_message(), model)
     log.record("budget", "measured", tokens=tokens, limit=limit, n_ctx=n_ctx, reserved=reserved)
     for name in DROP_ORDER:
         if tokens <= limit:
@@ -78,7 +84,7 @@ def fit(
         if not _present(parts, name):
             continue
         parts = _empty(parts, name)
-        before, tokens = tokens, backend.count_tokens(parts.system, parts.user_message())
+        before, tokens = tokens, backend.count_tokens(parts.system, parts.user_message(), model)
         log.record("budget", "dropped", part=name, tokens_before=before, tokens_after=tokens)
     if tokens <= limit:
         return parts

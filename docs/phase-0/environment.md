@@ -1,7 +1,7 @@
 # Environment
 
 > **Summary.** Target and development machine are the same: your Windows PC with an RTX 5070 Ti (Blackwell, 16 GB) (Q-3, Q-4, Q-22).
-> LLM runtime is a local **Ollama** server (Q-14), called over its local HTTP API with the Python standard library, so no new Python package is needed. Default model: `qwen3:14b` (Q4_K_M, about 9.3 GB) with thinking off.
+> LLM runtime is a local **Ollama** server (Q-14), called over its local HTTP API with the Python standard library, so no new Python package is needed. Models (US-PRE-E13-S06): `qwen3:4b` (Tier 0, default), `qwen3:8b` (Tier 1) and `qwen3:14b` (Tier 2, Q4_K_M, about 9.3 GB), thinking off.
 > Confirmed in round 3: Ollama 0.40.19, NVIDIA KMD 621.40 / CUDA UMD 13.5, Python 3.11.8. FastAPI + uvicorn approved (A-02).
 
 ## Commands run (read-only)
@@ -24,7 +24,9 @@
 | FastAPI | HTTP service, request validation, OpenAPI | 0.165.0 (approved A-02) | Pydantic 2 | PyPI; Q-5b |
 | uvicorn | ASGI server, single worker | 0.55.0 (approved A-02) | — | PyPI |
 | httpx | FastAPI TestClient in tests (dev) | 0.29.0 (approved A-02) | — | PyPI |
-| qwen3:14b (Q4_K_M) | default and only tier for now | digest pinned in `config/pre.yaml` after `ollama pull` | ~9.3 GB VRAM + KV cache; fits 16 GB with `num_ctx` 8192 (assumed) | user's model table; Q-25 |
+| qwen3:4b | Tier 0 (default), E13-S06 | digest pinned in `config/pre.yaml` (`model.digest`) after `ollama pull` | ~2.6 GB VRAM + KV cache (assumed) | E13-S06 |
+| qwen3:8b | Tier 1, E13-S06 | digest in `tiers.1.digest` | ~5.2 GB VRAM + KV cache (assumed) | E13-S06 |
+| qwen3:14b (Q4_K_M) | Tier 2 (was the only tier until E13-S06) | digest in `tiers.2.digest` | ~9.3 GB VRAM + KV cache; fits 16 GB with `num_ctx` 8192 (assumed). The three together do not fit 16 GB: Ollama unloads one to load another on a tier change | user's model table; Q-25 |
 | pydantic | output contract, JSON schema passed to Ollama | 2.14.4 | — | PyPI |
 | PyYAML | data and config | 6.0.4 | — | PyPI |
 | pytest / ruff / mypy | dev | 9.2.0 / 0.17.6 / 2.4.1 | — | PyPI |

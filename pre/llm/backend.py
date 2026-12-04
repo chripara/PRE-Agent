@@ -12,6 +12,8 @@ MODEL_INCOMPATIBLE; a socket timeout -> LLM_TIMEOUT.
 ``GET /api/version`` gives the runtime version, ``GET /api/tags`` the installed models with
 their sha256 ``digest`` and ``details.quantization_level`` (integrity check, US-PRE-E00-S07),
 and ``GET /api/ps`` the loaded models with ``size`` and ``size_vram`` (GPU share, for health).
+Model per call (US-PRE-E13-S06): ``generate`` and ``count_tokens`` take an optional ``model`` tag,
+so the pipeline can run the tier it chose; ``None`` means the Tier 0 model (``settings.model``).
 Token counting (US-PRE-E00-S09, Q-24): Ollama has no tokenize endpoint, so ``count_tokens``
 makes a dry ``/api/chat`` call with ``num_predict: 0`` and reads ``prompt_eval_count``.
 """
@@ -38,9 +40,11 @@ class ModelInfo:
 
 
 class LlmBackend(Protocol):
-    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str: ...
+    def generate(
+        self, system: str, user: str, schema: Mapping[str, Any], model: str | None = None
+    ) -> str: ...
 
-    def count_tokens(self, system: str, user: str) -> int: ...
+    def count_tokens(self, system: str, user: str, model: str | None = None) -> int: ...
 
     def runtime_version(self) -> str: ...
 
@@ -54,7 +58,8 @@ class FakeBackend:
 
     ``models`` maps a model tag to the ``ModelInfo`` the fake runtime reports for it;
     ``offload`` is the GPU share reported for any model (``None`` = not loaded).
-    ``calls`` records (system, user) per call and ``schemas`` the decoding schema of each call.
+    ``calls`` records (system, user) per call, ``schemas`` the decoding schema of each call and
+    ``used_models`` the model tag each generation asked for (``None`` = Tier 0 default).
     """
 
     def __init__(
@@ -70,19 +75,23 @@ class FakeBackend:
         self.offload = offload
         self.calls: list[tuple[str, str]] = []
         self.schemas: list[Mapping[str, Any]] = []
+        self.used_models: list[str | None] = []
 
-    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str:
+    def generate(
+        self, system: str, user: str, schema: Mapping[str, Any], model: str | None = None
+    ) -> str:
         """Return the next scripted reply; fails with LLM_OUTPUT_INVALID when none is left.
 
         The fake does not decode, so it cannot enforce ``schema``; it only records it.
         """
         self.calls.append((system, user))
         self.schemas.append(schema)
+        self.used_models.append(model)
         if not self.replies:
             raise PreError(LLM_OUTPUT_INVALID, "fake backend has no reply left")
         return self.replies.pop(0)
 
-    def count_tokens(self, system: str, user: str) -> int:
+    def count_tokens(self, system: str, user: str, model: str | None = None) -> int:
         """Count words of system prompt and user message (a stand-in for a tokenizer, A-9)."""
         return len(system.split()) + len(user.split())
 
@@ -109,12 +118,15 @@ class OllamaBackend:
         self.model = settings.model.name
         self.lock = settings.inference
 
-    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str:
+    def generate(
+        self, system: str, user: str, schema: Mapping[str, Any], model: str | None = None
+    ) -> str:
         """Ask the model for one JSON reply constrained to ``schema``.
 
         Does: one non-streaming ``POST /api/chat`` call with the locked options and the schema
         as ``format`` (Ollama turns it into a decoding grammar).
-        Takes: system prompt, user message and the JSON schema of the reply (required).
+        Takes: system prompt, user message, the JSON schema of the reply (required) and the
+        model tag (``None`` = the configured Tier 0 model).
         Returns: the assistant message content (raw text, JSON of the schema's shape).
         Fails with: MODEL_INCOMPATIBLE (server down or model missing), LLM_TIMEOUT;
         ``ValueError`` for an empty schema (a programming error: decoding would be
@@ -123,7 +135,7 @@ class OllamaBackend:
         if not schema:
             raise ValueError("generation needs a decoding schema")
         body = {
-            "model": self.model,
+            "model": model or self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "think": self.lock.think,
@@ -133,17 +145,18 @@ class OllamaBackend:
         reply = self._request("POST", "/api/chat", body)
         return str(reply.get("message", {}).get("content", ""))
 
-    def count_tokens(self, system: str, user: str) -> int:
+    def count_tokens(self, system: str, user: str, model: str | None = None) -> int:
         """Count the prompt tokens of a chat exactly as the model sees them (template included).
 
         Does: one dry ``POST /api/chat`` with the locked options and ``num_predict: 0``, so the
         prompt is evaluated but nothing is generated.
-        Takes: system prompt and user message.
+        Takes: system prompt, user message and the model tag (``None`` = Tier 0 model); each
+        model has its own tokenizer, so the count is for the model that will generate.
         Returns: ``prompt_eval_count`` from the reply.
         Fails with: MODEL_INCOMPATIBLE (server down, or no count in the reply), LLM_TIMEOUT.
         """
         body = {
-            "model": self.model,
+            "model": model or self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "think": self.lock.think,

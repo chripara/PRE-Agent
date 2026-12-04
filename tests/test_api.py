@@ -80,10 +80,12 @@ class BlockingBackend(FakeBackend):
         self.entered = threading.Event()
         self.release = threading.Event()
 
-    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str:
+    def generate(
+        self, system: str, user: str, schema: Mapping[str, Any], model: str | None = None
+    ) -> str:
         self.entered.set()
         self.release.wait(timeout=5)
-        return super().generate(system, user, schema)
+        return super().generate(system, user, schema, model)
 
 
 def test_concurrent_request_gets_429(settings, log):
