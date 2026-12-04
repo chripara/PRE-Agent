@@ -45,7 +45,7 @@ def test_rubric_checks():
     ("changes", "fixture", "banned", "check", "problem"),
     [
         (
-            {"positive_prompt": "a bearded god with a thunderbolt"},
+            {"positive_prompt": "a bearded, regal god of thunder with a thunderbolt"},
             FIXTURE,
             (),
             "subject_present",
@@ -53,7 +53,7 @@ def test_rubric_checks():
         ),
         ({}, FIXTURE | {"must_contain": ["eagle"]}, (), "subject_present", "eagle"),
         (
-            {"positive_prompt": "Zeus as a hiker, lightning"},
+            {"positive_prompt": "Zeus as a hiker, bearded god of thunder, lightning"},
             FIXTURE,
             (),
             "no_contradiction",
@@ -63,7 +63,7 @@ def test_rubric_checks():
         ({"negative_prompt": ""}, FIXTURE, (), "negatives_present", "negative_prompt"),
         ({}, FIXTURE, ("thunder",), "no_banned_or_duplicates", "thunder"),
         (
-            {"positive_prompt": "Zeus, lightning, Zeus"},
+            {"positive_prompt": "Zeus, bearded god of thunder, lightning, Zeus"},
             FIXTURE,
             (),
             "no_banned_or_duplicates",
@@ -76,13 +76,18 @@ def test_each_check_fails_on_its_rule(changes, fixture, banned, check, problem):
 
     assert not result.checks[check]
     assert problem in result.problems[check]
-    assert result.score == 0.8
+    assert result.score == 0.8333
 
 
 def test_contradiction_allowed_when_user_names_it():
     fixture = {"input": "Zeus as a weary hiker", "must_contain": []}
 
-    assert score(expansion(positive_prompt="Zeus as a weary hiker"), fixture, KB).score == 1.0
+    assert (
+        score(
+            expansion(positive_prompt="Zeus as a weary hiker, bearded god of thunder"), fixture, KB
+        ).score
+        == 1.0
+    )
 
 
 def test_project_fixtures_meet_pinned_baseline():
@@ -106,7 +111,7 @@ def test_aggregate_below_baseline_fails(tmp_path):
 
     report = harness.run_eval(tmp_path, KB, baseline)
 
-    assert (report.aggregate, report.passed) == (0.6, False)
+    assert (report.aggregate, report.passed) == (0.6667, False)
     assert report.reason == "aggregate below baseline"
     assert harness.main(["--check-baseline", "--fixtures", str(tmp_path)]) == 1
 

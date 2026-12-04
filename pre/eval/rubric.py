@@ -1,11 +1,15 @@
 """Expansion-quality rubric (US-PRE-E11-S01): deterministic rule checks for one fixture.
 
-Five checks, each pass or fail; the fixture score is the share that pass (0..1):
+Six checks, each pass or fail; the fixture score is the share that pass (0..1):
 - ``subject_present``: every ``must_contain`` term of the fixture, and every KB concept named
   in the input (by its id or one of its aliases), appears in ``positive_prompt``;
 - ``no_contradiction`` (A-13): ``positive_prompt`` holds none of the fixture's
   ``must_not_contain`` terms and no ``is_NOT`` term of a concept named in the input, unless the
   input itself names that term (the user's words win, A-24);
+- ``entity_interpretation`` (US-PRE-E11-S04, rubric 1.1.0): every KB concept named in the input
+  is given its meaning: at least two of its ``is`` attributes (``pre.eval.entity_check``, A-16);
+  the name alone fails. Its ``is_NOT`` half is the same rule as ``no_contradiction``, so it is
+  reported there only;
 - ``required_fields``: ``camera``, ``lighting``, ``color`` and ``composition`` are not blank;
 - ``negatives_present``: ``negative_prompt`` is not blank;
 - ``no_banned_or_duplicates``: no banned term in ``positive_prompt`` and no comma-separated
@@ -20,12 +24,14 @@ from typing import Any
 
 from pre.concepts.kb import KnowledgeBase
 from pre.concepts.resolver import resolve
+from pre.eval.entity_check import check as check_entities
 from pre.schema import LlmExpansion
 
-RUBRIC_VERSION = "1.0.0"
+RUBRIC_VERSION = "1.1.0"
 CHECKS = (
     "subject_present",
     "no_contradiction",
+    "entity_interpretation",
     "required_fields",
     "negatives_present",
     "no_banned_or_duplicates",
@@ -66,8 +72,9 @@ def score(
     """
     text: str = fixture["input"]
     prompt = output.positive_prompt
+    resolutions = resolve(text, kb)
     concepts = list(
-        dict.fromkeys(r.canonical_id for r in resolve(text, kb) if r.canonical_id is not None)
+        dict.fromkeys(r.canonical_id for r in resolutions if r.canonical_id is not None)
     )
     problems: dict[str, list[str]] = {name: [] for name in CHECKS}
 
@@ -82,6 +89,11 @@ def score(
     for cid in concepts:
         forbidden += [t for t in kb.concepts[cid].is_not if not _has(t, text)]
     problems["no_contradiction"] = [t for t in dict.fromkeys(forbidden) if _has(t, prompt)]
+
+    entity = check_entities(output, resolutions, kb, text)
+    problems["entity_interpretation"] = [
+        f"{cid} missing {', '.join(terms)}" for cid, terms in entity.missing.items()
+    ]
 
     problems["required_fields"] = [f for f in REQUIRED_FIELDS if not getattr(output, f).strip()]
     problems["negatives_present"] = [] if output.negative_prompt.strip() else ["negative_prompt"]

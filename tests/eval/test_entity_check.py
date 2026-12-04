@@ -1,23 +1,118 @@
-# >>> STORY-GUIDE  US-PRE-E11-S04 - tests
-# Purpose:       Criterion tests for US-PRE-E11-S04.
-# Build:         One test per criterion; implement with the story.
-# Contract:      names state the behaviour.
-# Pattern:       pytest; fake backend fixture.
-# Collaborates:  see story-breakdown.md
-# Tests:         tests/eval/test_entity_check.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
+"""Criterion tests for the entity-interpretation check (US-PRE-E11-S04).
+
+C1 is / is_NOT check. C2 the name alone fails. C3 a failure is logged with the missing and
+violating attributes and routed to tier escalation (unavailable while only Tier 0 exists).
+C4 offline against the versioned KB.
+"""
+
+import json
+from pathlib import Path
 
 import pytest
 
+from pre.concepts.kb import load_kb
+from pre.concepts.resolver import resolve
+from pre.eval.entity_check import check
+from pre.llm.backend import FakeBackend
+from pre.pipeline import run
+from pre.schema import LlmExpansion, RefineRequest
+from tests.conftest import MODELS, VALID_REPLY
 
-@pytest.mark.skip(reason="US-PRE-E11-S04: not implemented")
-def test_is_attributes_present(): ...
+REPO = Path(__file__).resolve().parents[2]
+KB = load_kb(REPO / "data" / "kb" / "concepts.yaml")
+BASE = json.loads(VALID_REPLY)
 
 
-@pytest.mark.skip(reason="US-PRE-E11-S04: not implemented")
-def test_name_alone_fails(): ...
+def expansion(prompt: str) -> LlmExpansion:
+    return LlmExpansion.model_validate(BASE | {"positive_prompt": prompt})
 
 
-@pytest.mark.skip(reason="US-PRE-E11-S04: not implemented")
-def test_failure_logged(): ...
+def test_is_attributes_present():
+    text = "Zeus on Mount Olympus at dawn"
+    output = expansion("Zeus, bearded god of thunder, on Mount Olympus at dawn")
+
+    result = check(output, resolve(text, KB), KB, text)
+
+    assert result.passed
+    assert (result.missing, result.violating) == ({}, {})
+
+
+def test_name_alone_fails():
+    text = "Zeus on a mountain"
+    output = expansion("Zeus, a warrior on a mountain")
+
+    result = check(output, resolve(text, KB), KB, text)
+
+    assert not result.passed
+    assert result.missing == {"zeus": list(KB.concepts["zeus"].is_)}
+
+
+def test_one_is_attribute_is_not_enough():
+    text = "Zeus at dawn"
+
+    result = check(expansion("Zeus, regal, at dawn"), resolve(text, KB), KB, text)
+
+    assert "regal" not in result.missing["zeus"]
+    assert not result.passed
+
+
+def test_is_not_attribute_violates():
+    text = "Hercules resting"
+    output = expansion("Hercules, muscular demigod as a gladiator, resting")
+
+    result = check(output, resolve(text, KB), KB, text)
+
+    assert result.violating == {"hercules": ["gladiator"]}
+    assert result.missing == {}
+
+
+def test_is_not_named_by_user_is_allowed():
+    text = "Hercules as a gladiator"
+    output = expansion("Hercules as a gladiator, muscular demigod, wooden club")
+
+    assert check(output, resolve(text, KB), KB, text).passed
+
+
+@pytest.mark.parametrize("text", ["a red fox in the snow", ""])
+def test_no_known_entity_passes(text):
+    assert check(expansion("a red fox in the snow"), resolve(text, KB), KB, text).passed
+
+
+def test_entry_with_fewer_than_two_is_needs_all(settings):
+    kb = load_kb(settings.kb_path)
+    text = "Zeus at dawn"
+    single = kb.concepts["zeus"].__class__(
+        **{**kb.concepts["zeus"].__dict__, "is_": ("god of thunder",)}
+    )
+    small = kb.__class__(**{**kb.__dict__, "concepts": {"zeus": single}})
+
+    passed = check(expansion("Zeus, god of thunder"), resolve(text, small), small, text)
+    failed = check(expansion("Zeus at dawn"), resolve(text, small), small, text)
+
+    assert passed.passed
+    assert failed.missing == {"zeus": ["god of thunder"]}
+
+
+def test_failure_logged(settings, log):
+    reply = json.dumps(BASE | {"positive_prompt": "Zeus, a generic warrior on a mountain"})
+
+    output = run(
+        RefineRequest(text="Zeus on a mountain"), settings, FakeBackend([reply], models=MODELS), log
+    )
+
+    failed = next(r for r in log.records if r["step"] == "entity_check")
+    escalation = [r for r in log.records if r["step"] == "entity_check"][1]
+    assert failed["decision"] == "failed"
+    assert failed["data"]["missing"] == {"zeus": ["god of thunder", "lightning bolt", "bearded"]}
+    assert failed["data"]["violating"] == {"zeus": ["generic warrior"]}
+    assert (escalation["decision"], escalation["data"]) == ("escalation_unavailable", {"tier": 0})
+    assert output.positive_prompt == "Zeus, a generic warrior on a mountain"
+
+
+def test_pass_logged(settings, log):
+    run(
+        RefineRequest(text="Zeus at dawn"), settings, FakeBackend([VALID_REPLY], models=MODELS), log
+    )
+
+    record = next(r for r in log.records if r["step"] == "entity_check")
+    assert (record["decision"], record["data"]) == ("passed", {"concepts": 1})

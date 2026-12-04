@@ -75,7 +75,7 @@ graph LR
 | 16 | E11-S01 | Quality harness | BASE | quality gate | yes | in-review |
 | 17 | E11-S03 | Reproducibility envelope | E11-S01, E00-S07, E00-S08 | cycle resolution | no | in-review |
 | 18 | E11-S02 | Golden regeneration | E11-S03, E00-S05 | dependency | no | in-review |
-| 19 | E11-S04 | Entity eval | E11-S01, E13-S02 | dependency | yes | todo |
+| 19 | E11-S04 | Entity eval | E11-S01, E13-S02 | dependency | yes | in-review |
 | 20 | E12-S01 | Content guardrail | BASE | value (p2) | yes | todo |
 
 Sequential by default; "parallel-safe" is information only.
