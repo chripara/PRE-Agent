@@ -44,15 +44,15 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Path | Kind | Responsibility | Used by stories | Shared? | Stub/real |
 |---|---|---|---|---|---|
 | pre/api.py | entry | endpoints `/v1/refine`, `/v1/health`, `/v1/golden/*`, `/v1/eval/run`; error mapping | BASE, E00-S07, E11-S01, E11-S02 | yes | real (BASE): refine, health |
-| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget) |
+| pre/pipeline.py | service | orchestrates all steps | BASE, E00-S06, E02-S04, E07-S03, E13-S02..S05, E12-S01 | yes | real (BASE; E00-S06: schema every call; E10-S02: extraction, retry on no object or validation; E00-S09: token budget; E02-S04: sanitize; E07-S03: requested check before generation, catalog grounding after validation) |
 | pre/schema.py | schema | RefineRequest, LlmExpansion (model-written), PreOutput (+meta), Fingerprint, Provenance | BASE, E00-S05, E00-S07, E13-S05 | yes | real (BASE, E00-S07: Fingerprint) |
-| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock, E00-S09: num_predict) |
+| pre/config.py | config | Settings, InferenceLock | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: InferenceLock, E00-S09: num_predict, E07-S03: catalog_path) |
 | pre/errors.py | errors | PreError | BASE | yes | real |
 | pre/constants.py | constants | error codes + HTTP status, delimiters, injection patterns | BASE, E02-S04 | yes | real (BASE; E02-S04: DATA_OPEN/DATA_CLOSE, INJECTION_PATTERNS) |
 | pre/decision_log.py | logging | JSONL decision records | BASE (all) | yes | real |
 | pre/health.py | entry | health report with fingerprint | BASE, E00-S07 | no | real (BASE, E00-S07) |
 | pre/sanitize.py | engine | neutralize injection patterns | E02-S04 | no | real (E02-S04) |
-| pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | no | stub |
+| pre/catalog.py | repo+engine | load catalog, filter suggestions | E07-S03 | yes | real (E07-S03: load_catalog, check_requested, ground) |
 | pre/guardrail.py | engine | banned-term filter | E12-S01 | no | stub |
 | pre/llm/backend.py | adapter | LlmBackend protocol, Ollama + Fake | BASE, E00-S06, E00-S07, E00-S08 | yes | real (BASE): generate, runtime_version; (E00-S07): model_info, gpu_offload; (E00-S08): locked options; (E00-S06): schema as `format`; (E00-S09): count_tokens |
 | pre/llm/grammar.py | engine | schema -> JSON schema for Ollama `format` | E00-S06 | no | real (E00-S06) |
@@ -71,10 +71,10 @@ docs/                phase-0/, run-log/, reproducibility.md
 | pre/eval/golden.py | service | regenerate, diff, approve | E11-S02 | no | stub |
 | pre/eval/entity_check.py | engine | is / is_NOT check | E11-S04 | no | stub |
 | prompts/system.yaml | data | system prompt + version | E00-S05, E01-S06, E02-S04, E13-S03 | yes | real (BASE text, E00-S05 version + hash, E02-S04 data rule, 1.1.0) |
-| data/catalog.yaml | data | valid resources | E07-S03 | no | stub |
+| data/catalog.yaml | data | valid resources | E07-S03 | yes | real shape, placeholder ids (Q-32) |
 | data/banned_terms.yaml | data | guardrail list | E12-S01 | no | stub |
 | data/kb/concepts.yaml | data | KB entries | E13-S01 | no | stub |
-| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: inference) |
+| config/pre.yaml | config | pinned settings | BASE, E00-S07, E00-S08, E13-S04, E12-S01 | yes | real (BASE, E00-S07: model.digest, E00-S08: inference, E07-S03: catalog_path) |
 | eval/baseline.json | data | quality baseline | E11-S01 | no | stub |
 | .github/workflows/ci.yml | CI | ruff, mypy, pytest on push/PR | E00-S06, E11-S01, E11-S03 | yes | real (A-01) |
 | docs/reproducibility.md | doc | determinism profile, envelope | E00-S05, E00-S08, E11-S03 | yes | real (E00-S05 key, E00-S08 profile); envelope stub |
@@ -89,7 +89,7 @@ docs/                phase-0/, run-log/, reproducibility.md
 | Errors | raise `PreError(code, msg, details)`; `api.py` maps it once (`ERROR_STATUS`): 400 malformed JSON, 422 INVALID_INPUT / RESOURCE_NOT_FOUND, 409 golden conflict, 429 BUSY, 502 LLM_OUTPUT_INVALID, 503 MODEL_INCOMPATIBLE, 504 LLM_TIMEOUT, 500 INTERNAL; body `{"error": {code, message, details}}` (Q-30) | `raise PreError(MODEL_INCOMPATIBLE, ..., {"expected": e, "actual": a})` |
 | Data flow | steps take and return plain values or frozen dataclasses / Pydantic models; no global state; `Settings` and backend passed in | `extract_json(raw: str) -> dict` |
 | Configuration | everything tunable in `config/pre.yaml`, loaded once by `load_settings(path)` | `settings.inference.num_thread` |
-| Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "dropped", id="cyberpunk_v9")` |
+| Logging | `DecisionLog.record(step, decision, **data)`; one record per decision; no free-text logs | `log.record("catalog", "grounded", dropped={"lora": ["cyberpunk_v9"]})` |
 | Lint | ruff check + ruff format + mypy strict; E501 ignored because guide blocks are long comments (R1) | `ruff check .` |
 | Tests | `tests/<mirror>/test_<module>.py`; test names state behaviour; fake backend fixture; real model only with `-m model` | `test_unknown_lora_is_dropped` |
 | Docstrings | Google style; headers per comment guide | — |

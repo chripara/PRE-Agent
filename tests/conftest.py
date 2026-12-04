@@ -1,5 +1,5 @@
-"""Shared test fixtures: settings pointing at temporary files, a valid model reply, and the
-installed models the fake runtime reports (matching the pinned digest)."""
+"""Shared test fixtures: settings pointing at temporary files (system prompt, catalog), a valid
+model reply, and the installed models the fake runtime reports (matching the pinned digest)."""
 
 import hashlib
 from pathlib import Path
@@ -25,6 +25,13 @@ LOCK = InferenceLock(
     repeat_penalty=1.0,
     think=False,
 )
+CATALOG = """catalog_version: test-1
+loras:
+  - id: ink_v1
+  - id: film_grain
+controlnet_types: [canny, depth]
+style_presets: [cinematic]
+"""
 VALID_REPLY = '{"positive_prompt": "Zeus, bearded god of thunder, on Mount Olympus at dawn", "negative_prompt": "blurry", "camera": "wide shot", "lighting": "golden hour", "color": "warm", "composition": "rule of thirds", "lora": [], "controlnet": [], "style_presets": []}'
 
 
@@ -36,11 +43,14 @@ def settings(tmp_path: Path) -> Settings:
         f"prompt_version: 1.0.0\ncontent_sha256: {sha}\ntext: Reply with JSON.\n",
         encoding="utf-8",
     )
+    catalog = tmp_path / "catalog.yaml"
+    catalog.write_text(CATALOG, encoding="utf-8")
     return Settings(
         ollama=OllamaSettings(base_url="http://127.0.0.1:11434", timeout_s=5),
         model=ModelSettings(name="qwen3:14b", digest=DIGEST),
         inference=LOCK,
         prompts_path=prompts,
+        catalog_path=catalog,
         decision_log_path=None,
     )
 

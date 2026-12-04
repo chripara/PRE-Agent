@@ -1,6 +1,6 @@
 # Assumptions and questions
 
-> **Summary.** Round 4: all questions answered, no pending approvals. Round 3: Q-5b..Q-28 answered; 3 new questions (Q-29..Q-31) and 1 pending approval (A-02 FastAPI). Earlier: Round 2: Q-1 to Q-21 answered (column "Your answer"); 7 new questions (Q-5b, Q-22 to Q-27, Q-28) mostly from the Ollama/GPU change.
+> **Summary.** Open: Q-32 (real catalog, E07-S03). Round 4: all questions answered, no pending approvals. Round 3: Q-5b..Q-28 answered; 3 new questions (Q-29..Q-31) and 1 pending approval (A-02 FastAPI). Earlier: Round 2: Q-1 to Q-21 answered (column "Your answer"); 7 new questions (Q-5b, Q-22 to Q-27, Q-28) mostly from the Ollama/GPU change.
 > Most important now: Q-23 (fingerprint fields), Q-24 (token counting), Q-27 (Ollama and driver versions on your PC).
 > A-01 approved and done (CI workflow). No pending approvals.
 
@@ -18,7 +18,7 @@
 | A-9 | (R2) Token counting by Ollama dry call (`num_predict: 0`); fake counts words; E00-S09: assumes `prompt_eval_count` covers the whole prompt even when Ollama reuses a cached prefix (checked by an opt-in model test) | E00-S09 | medium |
 | A-10 | Entity fixtures checked by keyword presence | E01-S06 | medium |
 | A-11 | Injection patterns as constants; E02-S04: three phrase patterns (instruction override, role swap, JSON escape) plus markup escapes in `sanitize.py` | E02-S04 | low |
-| A-12 | Catalog not injected into prompt; checkpoint tokens out of scope | E07-S03 | low |
+| A-12 | Catalog not injected into prompt; checkpoint tokens out of scope; E07-S03: "explicitly requested" = named in request `controls` (a name only mentioned in the text is a model guess and is dropped); requested unknowns fail before generation | E07-S03 | low |
 | A-13 | "Contradiction" = output contains an `is_NOT` term of a resolved entity | E11-S01 | medium |
 | A-14 | Golden approval is a separate CLI command run by a person | E11-S02 | low |
 | A-15 | Hardware class = arch + build flags string in config | E11-S03 | low |
@@ -74,6 +74,7 @@
 | Q-29 | Bind the service to `127.0.0.1:8080` with no authentication? | Local use only; golden approve changes the baseline | Yes, localhost only, no auth | Yes (R4) |
 | Q-30 | Error status codes: INVALID_INPUT and RESOURCE_NOT_FOUND 422, LLM_OUTPUT_INVALID 502, MODEL_INCOMPATIBLE 503? | One mapping in `api.py` | Yes | Yes; other known codes allowed -> added 400, 409, 429, 504, 500 (R4) |
 | Q-31 | Process one request at a time (single worker + lock) so Ollama stays repeatable? | Parallel requests break determinism (E00-S08) | Yes | Yes, strictly one -> concurrent request gets 429 (R4) |
+| Q-32 | Please send the real catalog: LoRA ids, ControlNet types and style presets IMG has installed | `data/catalog.yaml` holds placeholder ids (E07-S03); with them, real LoRA suggestions are dropped | Paste the three lists | |
 
 ## Pending approvals (answer once)
 | ID | What | Why | Proposal |

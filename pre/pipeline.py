@@ -16,19 +16,13 @@ How it works:
    delimited data section the system prompt marks as scene description only.
 6. A reply with no JSON object, or one that fails validation (what the grammar cannot
    express, e.g. a value range), is retried once; then LLM_OUTPUT_INVALID.
-7. Add ``meta`` (the fingerprint) and return ``PreOutput``.
-Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
+7. Ground resources in the versioned catalog (US-PRE-E07-S03): a resource the user asked
+   for that the catalog lacks fails with RESOURCE_NOT_FOUND before any generation; after
+   validation, every LoRA, ControlNet type and style preset the model suggested that is not in
+   the catalog is dropped and logged.
+8. Add ``meta`` (the fingerprint) and return ``PreOutput``.
+Later stories add their steps here (resolve, tier, guardrail...).
 """
-
-# >>> STORY-GUIDE  US-PRE-E07-S03 - Catalog grounding
-# Purpose:       Ground resources after validation.
-# Build:         Call catalog.ground().
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  catalog.py.
-# Tests:         tests/test_catalog.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E13-S02 - Concept resolution
 # Purpose:       Resolve entities before any LLM call.
@@ -74,6 +68,7 @@ from dataclasses import asdict
 
 from pydantic import ValidationError
 
+from pre.catalog import check_requested, ground, load_catalog
 from pre.config import Settings
 from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
@@ -116,8 +111,10 @@ def run(
     decision-log record per step.
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
-    Fails with: INVALID_INPUT when the prompt file was edited without a new hash or the user
-    text does not fit the context (``details.reason``: context_overflow);
+    Fails with: INVALID_INPUT when the prompt file was edited without a new hash, the catalog
+    is malformed, or the user text does not fit the context (``details.reason``:
+    context_overflow); RESOURCE_NOT_FOUND when ``controls`` names a resource the catalog does
+    not have (before any generation);
     MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
     replies without a JSON object or failing validation (``details``: errors per attempt,
     structural = at least one reply had no JSON object); backend errors pass through.
@@ -134,6 +131,8 @@ def run(
     log.record("integrity", "verified", **runtime.model_dump())
     log.record("inference", "locked", **asdict(settings.inference))
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
+    catalog = load_catalog(settings.catalog_path)
+    check_requested(request.controls, catalog, log)
     lock = settings.inference
     parts = context_parts(request, prompts.text, log)
     parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
@@ -158,6 +157,7 @@ def run(
             continue
         log.record("validate", "accepted", attempt=attempt)
         output = PreOutput(**expansion.model_dump(), meta=Meta(fingerprint=runtime))
+        output = ground(output, catalog, request.controls, log)
         log.record("output", "returned", model=settings.model.name)
         return output
     raise PreError(
