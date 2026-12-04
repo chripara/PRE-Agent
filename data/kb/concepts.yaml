@@ -1,11 +1,20 @@
-# >>> STORY-GUIDE  US-PRE-E13-S01 - Concept KB
-# Purpose:       Versioned KB.
-# Build:         kb_version, entries (zeus, hercules as first examples).
-# Contract:      fields per data-model.md.
-# Pattern:       Data.
-# Collaborates:  pre/concepts/kb.py.
-# Tests:         tests/concepts/test_kb.py
-# Assumptions:   A-18.
-# <<< STORY-GUIDE
-
-{}
+# Concept knowledge base (US-PRE-E13-S01): one authoritative description per known figure,
+# object or location, versioned apart from the model. Bump kb_version (semver) on every change;
+# it is recorded in every output (meta.kb_version) and in the decision log.
+# Entry fields: canonical_id (snake_case, unique), aliases (names that mean this concept; unique
+# across the KB, matched case-insensitively), category, is (iconic attributes), is_NOT
+# (anti-attributes and common confusions), confidence (0..1, how sure the entry is).
+kb_version: 1.0.0
+entries:
+  - canonical_id: zeus
+    aliases: [Zeus]
+    category: greek_deity
+    is: [god of thunder, lightning bolt, bearded, regal, Olympian, eagle]
+    is_NOT: [generic warrior, hiker, mountaineer]
+    confidence: 1.0
+  - canonical_id: hercules
+    aliases: [Hercules, Heracles, Herakles]
+    category: greek_hero
+    is: [demigod, Nemean lion skin, wooden club, muscular, son of Zeus]
+    is_NOT: [generic warrior, gladiator, bodybuilder]
+    confidence: 1.0

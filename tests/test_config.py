@@ -27,6 +27,7 @@ inference:
   think: false
 prompts_path: prompts/system.yaml
 catalog_path: data/catalog.yaml
+kb_path: data/kb/concepts.yaml
 decision_log_path: null
 """
 
@@ -37,6 +38,7 @@ def test_project_config_loads():
     assert settings.model.name == "qwen3:14b"
     assert settings.prompts_path == REPO / "prompts" / "system.yaml"
     assert settings.catalog_path == REPO / "data" / "catalog.yaml"
+    assert settings.kb_path == REPO / "data" / "kb" / "concepts.yaml"
     assert settings.inference.temperature == 0
 
 

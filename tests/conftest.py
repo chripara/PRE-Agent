@@ -1,4 +1,4 @@
-"""Shared test fixtures: settings pointing at temporary files (system prompt, catalog), a valid
+"""Shared test fixtures: settings pointing at temporary files (system prompt, catalog, KB), a valid
 model reply, and the installed models the fake runtime reports (matching the pinned digest)."""
 
 import hashlib
@@ -32,6 +32,15 @@ loras:
 controlnet_types: [canny, depth]
 style_presets: [cinematic]
 """
+KB = """kb_version: 0.1.0
+entries:
+  - canonical_id: zeus
+    aliases: [Zeus]
+    category: greek_deity
+    is: [god of thunder, lightning bolt]
+    is_NOT: [generic warrior]
+    confidence: 1.0
+"""
 VALID_REPLY = '{"positive_prompt": "Zeus, bearded god of thunder, on Mount Olympus at dawn", "negative_prompt": "blurry", "camera": "wide shot", "lighting": "golden hour", "color": "warm", "composition": "rule of thirds", "lora": [], "controlnet": [], "style_presets": []}'
 
 
@@ -45,12 +54,15 @@ def settings(tmp_path: Path) -> Settings:
     )
     catalog = tmp_path / "catalog.yaml"
     catalog.write_text(CATALOG, encoding="utf-8")
+    kb = tmp_path / "concepts.yaml"
+    kb.write_text(KB, encoding="utf-8")
     return Settings(
         ollama=OllamaSettings(base_url="http://127.0.0.1:11434", timeout_s=5),
         model=ModelSettings(name="qwen3:14b", digest=DIGEST),
         inference=LOCK,
         prompts_path=prompts,
         catalog_path=catalog,
+        kb_path=kb,
         decision_log_path=None,
     )
 

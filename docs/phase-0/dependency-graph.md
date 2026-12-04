@@ -67,7 +67,7 @@ graph LR
 | 8 | E02-S04 | Injection resistance | E00-S06, E00-S05 | risk | no | in-review |
 | 9 | E07-S03 | Catalog grounding | BASE | value | yes | in-review |
 | 10 | E01-S06 | Entity attribute rule (C1-C3) | E00-S05 | value | no | in-review |
-| 11 | E13-S01 | Concept KB | BASE | foundation of E13 | yes | todo |
+| 11 | E13-S01 | Concept KB | BASE | foundation of E13 | yes | in-review |
 | 12 | E13-S02 | Concept resolution | E13-S01 | dependency | no | todo |
 | 13 | E13-S03 | Grounding block | E13-S02, E00-S09, E00-S05 | dependency | no | todo |
 | 14 | E13-S04 | Model tiering | E13-S02 | dependency | yes | todo |

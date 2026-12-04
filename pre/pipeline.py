@@ -20,7 +20,8 @@ How it works:
    for that the catalog lacks fails with RESOURCE_NOT_FOUND before any generation; after
    validation, every LoRA, ControlNet type and style preset the model suggested that is not in
    the catalog is dropped and logged.
-8. Add ``meta`` (the fingerprint) and return ``PreOutput``.
+8. Add ``meta`` (the fingerprint and the KB version, US-PRE-E13-S01; the KB is loaded once per
+   run and logged) and return ``PreOutput``.
 Later stories add their steps here (resolve, tier, guardrail...).
 """
 
@@ -69,6 +70,7 @@ from dataclasses import asdict
 from pydantic import ValidationError
 
 from pre.catalog import check_requested, ground, load_catalog
+from pre.concepts.kb import load_kb
 from pre.config import Settings
 from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
@@ -112,7 +114,7 @@ def run(
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
     Fails with: INVALID_INPUT when the prompt file was edited without a new hash, the catalog
-    is malformed, or the user text does not fit the context (``details.reason``:
+    or the KB is malformed, or the user text does not fit the context (``details.reason``:
     context_overflow); RESOURCE_NOT_FOUND when ``controls`` names a resource the catalog does
     not have (before any generation);
     MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
@@ -133,6 +135,8 @@ def run(
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
     catalog = load_catalog(settings.catalog_path)
     check_requested(request.controls, catalog, log)
+    kb = load_kb(settings.kb_path)
+    log.record("kb", "loaded", kb_version=kb.kb_version, concepts=len(kb.concepts))
     lock = settings.inference
     parts = context_parts(request, prompts.text, log)
     parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
@@ -156,7 +160,9 @@ def run(
             log.record("validate", "rejected", attempt=attempt, error="ValidationError")
             continue
         log.record("validate", "accepted", attempt=attempt)
-        output = PreOutput(**expansion.model_dump(), meta=Meta(fingerprint=runtime))
+        output = PreOutput(
+            **expansion.model_dump(), meta=Meta(fingerprint=runtime, kb_version=kb.kb_version)
+        )
         output = ground(output, catalog, request.controls, log)
         log.record("output", "returned", model=settings.model.name)
         return output
