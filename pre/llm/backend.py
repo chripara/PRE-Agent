@@ -6,22 +6,13 @@ Ollama server over its HTTP API with the standard library (no client package, Q-
 
 Ollama details: ``POST /api/chat`` with ``stream: false``; ``think`` and ``options`` come
 only from the inference lock (US-PRE-E00-S08; ``think: false`` stops qwen3 emitting reasoning
-text); ``format: "json"`` until US-PRE-E00-S06 passes the full schema. A refused connection
-means the server is not running -> MODEL_INCOMPATIBLE; a socket timeout -> LLM_TIMEOUT.
+text); ``format`` is the JSON schema of the reply, sent on every call so Ollama constrains
+decoding to it (US-PRE-E00-S06). A refused connection means the server is not running ->
+MODEL_INCOMPATIBLE; a socket timeout -> LLM_TIMEOUT.
 ``GET /api/version`` gives the runtime version, ``GET /api/tags`` the installed models with
 their sha256 ``digest`` and ``details.quantization_level`` (integrity check, US-PRE-E00-S07),
 and ``GET /api/ps`` the loaded models with ``size`` and ``size_vram`` (GPU share, for health).
 """
-
-# >>> STORY-GUIDE  US-PRE-E00-S06 - Grammar-constrained decoding
-# Purpose:       Pass the grammar to the sampler on every call.
-# Build:         OllamaBackend.generate sends the JSON schema as 'format' on every /api/chat call.
-# Contract:      schema is required for OllamaBackend.generate (None -> error).
-# Pattern:       Adapter detail.
-# Collaborates:  llm/grammar.py.
-# Tests:         tests/llm/test_grammar.py
-# Assumptions:   A-6.
-# <<< STORY-GUIDE
 
 import json
 import socket
@@ -45,7 +36,7 @@ class ModelInfo:
 
 
 class LlmBackend(Protocol):
-    def generate(self, system: str, user: str) -> str: ...
+    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str: ...
 
     def runtime_version(self) -> str: ...
 
@@ -59,6 +50,7 @@ class FakeBackend:
 
     ``models`` maps a model tag to the ``ModelInfo`` the fake runtime reports for it;
     ``offload`` is the GPU share reported for any model (``None`` = not loaded).
+    ``calls`` records (system, user) per call and ``schemas`` the decoding schema of each call.
     """
 
     def __init__(
@@ -73,10 +65,15 @@ class FakeBackend:
         self.models = dict(models or {})
         self.offload = offload
         self.calls: list[tuple[str, str]] = []
+        self.schemas: list[Mapping[str, Any]] = []
 
-    def generate(self, system: str, user: str) -> str:
-        """Return the next scripted reply; fails with LLM_OUTPUT_INVALID when none is left."""
+    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str:
+        """Return the next scripted reply; fails with LLM_OUTPUT_INVALID when none is left.
+
+        The fake does not decode, so it cannot enforce ``schema``; it only records it.
+        """
         self.calls.append((system, user))
+        self.schemas.append(schema)
         if not self.replies:
             raise PreError(LLM_OUTPUT_INVALID, "fake backend has no reply left")
         return self.replies.pop(0)
@@ -104,20 +101,25 @@ class OllamaBackend:
         self.model = settings.model.name
         self.lock = settings.inference
 
-    def generate(self, system: str, user: str) -> str:
-        """Ask the model for one JSON reply.
+    def generate(self, system: str, user: str, schema: Mapping[str, Any]) -> str:
+        """Ask the model for one JSON reply constrained to ``schema``.
 
-        Does: one non-streaming ``POST /api/chat`` call with the locked options.
-        Takes: system prompt and user message.
-        Returns: the assistant message content (raw text, expected to be JSON).
-        Fails with: MODEL_INCOMPATIBLE (server down or model missing), LLM_TIMEOUT.
+        Does: one non-streaming ``POST /api/chat`` call with the locked options and the schema
+        as ``format`` (Ollama turns it into a decoding grammar).
+        Takes: system prompt, user message and the JSON schema of the reply (required).
+        Returns: the assistant message content (raw text, JSON of the schema's shape).
+        Fails with: MODEL_INCOMPATIBLE (server down or model missing), LLM_TIMEOUT;
+        ``ValueError`` for an empty schema (a programming error: decoding would be
+        unconstrained).
         """
+        if not schema:
+            raise ValueError("generation needs a decoding schema")
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "think": self.lock.think,
-            "format": "json",
+            "format": dict(schema),
             "options": self.lock.as_ollama_options(),
         }
         reply = self._request("POST", "/api/chat", body)

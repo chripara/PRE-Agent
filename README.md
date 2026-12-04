@@ -4,10 +4,11 @@
 A local HTTP service that expands one English scene description into a detailed, model-specific image prompt (JSON) using a local LLM served by Ollama (default model `qwen3:14b`). Used by authors, technical directors, SREs and QA.
 
 ## What it does now
-- Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry on invalid output); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
+- Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry on invalid output; since E00-S06 only on validation failures); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
 - Model integrity (US-PRE-E00-S07): runs only the model whose Ollama digest is pinned in `config/pre.yaml`; output `meta`, decision log and health carry the runtime fingerprint (model, digest, quantization, Ollama version); health reports the GPU share of the loaded model.
 - Locked inference profile (US-PRE-E00-S08): all Ollama options pinned in `config/pre.yaml` and logged per run; same input, same machine -> byte-identical JSON ([reproducibility](docs/reproducibility.md)).
 - Prompt versioning (US-PRE-E00-S05): `prompts/system.yaml` carries `prompt_version` and `content_sha256`; the version is in every fingerprint; golden fixtures are gated on it ([tests/golden](tests/golden/README.md)).
+- Grammar-constrained decoding (US-PRE-E00-S06): the model can only write JSON of the output shape (schema sent as Ollama `format`); one retry only for content the schema cannot check, such as value ranges.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
@@ -28,7 +29,7 @@ See [docs/phase-0/overview.md](docs/phase-0/overview.md).
 - Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` .
 - Configure: `config/pre.yaml`; the system prompt is `prompts/system.yaml` (after editing `text`, bump `prompt_version` and set the new `content_sha256`). Set `model.digest` to the digest Ollama reports for the model (`curl -s http://127.0.0.1:11434/api/tags`, field `digest` of `qwen3:14b`); until then refine and health answer 503 `MODEL_INCOMPATIBLE` (fail closed).
 - Run: `uvicorn pre.api:create_default_app --factory --host 127.0.0.1 --port 8080 --workers 1` (config: `config/pre.yaml`, override with `PRE_CONFIG`), then `POST /v1/refine` with `{"text": "Zeus on Olympus at dawn"}`.
-- Test: `pytest` (real-model tests with Ollama running: `pytest -m model`, e.g. the 20-run repeatability check). CI: `.github/workflows/ci.yml`. Lint: `ruff check . && ruff format --check . && mypy pre`.
+- Test: `pytest` (real-model tests with Ollama running: `pytest -m model`, e.g. the 20-run repeatability check). CI: `.github/workflows/ci.yml`. After changing `LlmExpansion` in `pre/schema.py`, regenerate the decoding schema: `python -m pre.llm.grammar`. Lint: `ruff check . && ruff format --check . && mypy pre`.
 - Database migrations: none (no database).
 
 ## Project layout

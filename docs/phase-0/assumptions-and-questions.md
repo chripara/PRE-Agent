@@ -12,7 +12,7 @@
 | A-3 | (R3) HTTP service only (FastAPI, pending A-02) | BASE, E00-S07, E11-S02 | high |
 | A-4 | Output contract fields as in `data-model.md` | BASE | high |
 | A-5 | Templates in YAML with `prompt_version` + content hash; minimal golden gate in E00-S05 | E00-S05 | medium |
-| A-6 | Grammar via llama-cpp JSON-schema grammar from `model_json_schema()` | E00-S06 | medium |
+| A-6 | Grammar via llama-cpp JSON-schema grammar from `model_json_schema()`; (R2) via Ollama `format`; E00-S06: schema of `LlmExpansion` | E00-S06 | medium |
 | A-7 | (R2) Quantization comes from Ollama `show` | E00-S07 | low |
 | A-8 | 20-run test uses fake backend; real model behind `-m model` | E00-S08 | medium |
 | A-9 | (R2) Token counting by Ollama dry call (`num_predict: 0`); fake counts words | E00-S09 | low |
