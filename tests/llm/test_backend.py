@@ -1,5 +1,5 @@
 """Tests for the Ollama backend with a stubbed HTTP layer (US-PRE-BASE-S00, model_info
-US-PRE-E00-S07, decoding schema US-PRE-E00-S06)."""
+US-PRE-E00-S07, decoding schema US-PRE-E00-S06, token count US-PRE-E00-S09)."""
 
 import io
 import json
@@ -123,3 +123,24 @@ def test_generate_refuses_empty_schema(monkeypatch, settings):
         OllamaBackend(settings).generate("sys", "user", {})
 
     assert sent == []
+
+
+def test_count_tokens_dry_call_reads_prompt_eval_count(monkeypatch, settings):
+    sent = stub_urlopen(monkeypatch, {"message": {"content": ""}, "prompt_eval_count": 37})
+
+    assert OllamaBackend(settings).count_tokens("sys", "user") == 37
+
+    body = json.loads(sent[0][0].data)
+    assert sent[0][0].full_url == "http://127.0.0.1:11434/api/chat"
+    assert body["options"]["num_predict"] == 0
+    assert body["options"]["num_ctx"] == 8192
+    assert "format" not in body
+
+
+def test_count_tokens_without_count_fails(monkeypatch, settings):
+    stub_urlopen(monkeypatch, {"message": {"content": ""}})
+
+    with pytest.raises(PreError) as caught:
+        OllamaBackend(settings).count_tokens("sys", "user")
+
+    assert caught.value.code == MODEL_INCOMPATIBLE

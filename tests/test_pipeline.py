@@ -1,11 +1,11 @@
 """Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08,
-retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02)."""
+retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02, token budget US-PRE-E00-S09)."""
 
 import json
 
 import pytest
 
-from pre.constants import LLM_OUTPUT_INVALID, MODEL_INCOMPATIBLE
+from pre.constants import INVALID_INPUT, LLM_OUTPUT_INVALID, MODEL_INCOMPATIBLE
 from pre.errors import PreError
 from pre.llm.backend import FakeBackend, ModelInfo
 from pre.pipeline import run
@@ -104,6 +104,7 @@ def test_each_step_writes_decision_record(settings, log):
         ("integrity", "verified"),
         ("inference", "locked"),
         ("input", "accepted"),
+        ("budget", "measured"),
         ("validate", "rejected"),
         ("validate", "accepted"),
         ("output", "returned"),
@@ -149,3 +150,15 @@ def test_locked_inference_values_logged_per_run(settings, log):
     assert (record["step"], record["decision"]) == ("inference", "locked")
     assert record["data"]["temperature"] == 0.0
     assert record["data"]["num_ctx"] == 8192
+
+
+def test_overflowing_text_fails_before_generation(settings, log):
+    backend = FakeBackend([VALID_REPLY], models=MODELS)
+    request = RefineRequest(text="word " * 8000)
+
+    with pytest.raises(PreError) as caught:
+        run(request, settings, backend, log)
+
+    assert caught.value.code == INVALID_INPUT
+    assert caught.value.details["reason"] == "context_overflow"
+    assert backend.calls == []

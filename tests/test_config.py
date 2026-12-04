@@ -1,4 +1,5 @@
-"""Tests for settings loading (US-PRE-BASE-S00, model digest US-PRE-E00-S07, inference lock US-PRE-E00-S08)."""
+"""Tests for settings loading (US-PRE-BASE-S00, model digest US-PRE-E00-S07, inference lock
+US-PRE-E00-S08, reply cap num_predict US-PRE-E00-S09)."""
 
 from pathlib import Path
 
@@ -16,6 +17,7 @@ inference:
   num_thread: 8
   num_batch: 512
   num_ctx: 8192
+  num_predict: 1024
   num_gpu: 999
   seed: 42
   temperature: 0
@@ -92,6 +94,7 @@ def test_inference_lock_loaded_and_options_exclude_think(tmp_path):
 
     lock = load_settings(tmp_path / "pre.yaml").inference
 
-    assert lock == InferenceLock(8, 512, 8192, 999, 42, 0.0, 1, 1.0, 1.0, False)
+    assert lock == InferenceLock(8, 512, 8192, 1024, 999, 42, 0.0, 1, 1.0, 1.0, False)
     assert "think" not in lock.as_ollama_options()
     assert lock.as_ollama_options()["num_ctx"] == 8192
+    assert lock.as_ollama_options()["num_predict"] == 1024

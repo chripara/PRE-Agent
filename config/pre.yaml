@@ -5,6 +5,8 @@
 #   curl -s http://127.0.0.1:11434/api/tags   (the 'digest' of the entry named qwen3:14b)
 # inference: the locked reproducible profile (US-PRE-E00-S08), sent with every request and logged
 # per run; see docs/reproducibility.md. Ollama itself must run with OLLAMA_NUM_PARALLEL=1.
+# inference.num_predict: most tokens the reply may have; reserved in the token budget (US-PRE-E00-S09),
+# so system prompt + user message must fit in num_ctx - num_predict.
 
 ollama:
   base_url: http://127.0.0.1:11434
@@ -16,6 +18,7 @@ inference:
   num_thread: 8
   num_batch: 512
   num_ctx: 8192
+  num_predict: 1024
   num_gpu: 999
   seed: 42
   temperature: 0

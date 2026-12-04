@@ -15,7 +15,7 @@
 | A-6 | Grammar via llama-cpp JSON-schema grammar from `model_json_schema()`; (R2) via Ollama `format`; E00-S06: schema of `LlmExpansion` | E00-S06 | medium |
 | A-7 | (R2) Quantization comes from Ollama `show` | E00-S07 | low |
 | A-8 | 20-run test uses fake backend; real model behind `-m model` | E00-S08 | medium |
-| A-9 | (R2) Token counting by Ollama dry call (`num_predict: 0`); fake counts words | E00-S09 | low |
+| A-9 | (R2) Token counting by Ollama dry call (`num_predict: 0`); fake counts words; E00-S09: assumes `prompt_eval_count` covers the whole prompt even when Ollama reuses a cached prefix (checked by an opt-in model test) | E00-S09 | medium |
 | A-10 | Entity fixtures checked by keyword presence | E01-S06 | medium |
 | A-11 | Injection patterns as constants | E02-S04 | low |
 | A-12 | Catalog not injected into prompt; checkpoint tokens out of scope | E07-S03 | low |
