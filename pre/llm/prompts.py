@@ -1,19 +1,11 @@
-"""System prompt loading.
+"""Versioned system prompt (US-PRE-E00-S05).
 
-``load_system_prompt`` reads the ``text`` field of ``prompts/system.yaml``. Versioning and
-the content-hash check are added by US-PRE-E00-S05 (see its guide below).
+``prompts/system.yaml`` holds ``prompt_version`` (semver), ``content_sha256`` and ``text``.
+``load_prompts`` refuses a file whose text does not match its recorded hash, so an edit
+cannot slip in silently: it has to come with a new hash, and the golden gate
+(tests/test_golden_gate.py) fails until the version is bumped and the fixtures are
+regenerated. The version goes into the fingerprint (output, decision log, health).
 """
-
-# >>> STORY-GUIDE  US-PRE-E00-S05 - System-prompt / template versioning
-# Purpose:       Load versioned templates and refuse silent edits.
-# Build:         load_prompts(path) -> PromptSet(version, text, content_sha256).
-#                verify: sha of text must equal content_sha256 recorded with the version.
-# Contract:      load_prompts(path) -> PromptSet; mismatch -> PreError(INVALID_INPUT, 'template changed without prompt_version bump').
-# Pattern:       Loader returning frozen dataclass.
-# Collaborates:  pipeline.py, schema.py.
-# Tests:         tests/llm/test_prompts.py
-# Assumptions:   A-5, Q-10.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E02-S04 - Prompt-injection resistance
 # Purpose:       Wrap user text and SSA in data delimiters.
@@ -35,6 +27,9 @@ the content-hash check are added by US-PRE-E00-S05 (see its guide below).
 # Assumptions:   Q-12.
 # <<< STORY-GUIDE
 
+import hashlib
+import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -42,20 +37,49 @@ import yaml
 from pre.constants import INVALID_INPUT
 from pre.errors import PreError
 
+SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
-def load_system_prompt(path: Path) -> str:
-    """Return the system prompt text.
+
+@dataclass(frozen=True)
+class PromptSet:
+    """The active system prompt and its pinned version."""
+
+    version: str
+    text: str
+    content_sha256: str
+
+
+def text_sha256(text: str) -> str:
+    """Return the sha256 hex digest of the UTF-8 text (the value stored as ``content_sha256``)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_prompts(path: Path) -> PromptSet:
+    """Load the versioned system prompt and check that it was not edited silently.
 
     Takes: path to ``system.yaml``.
-    Returns: the non-empty ``text`` value.
-    Fails with: ``PreError(INVALID_INPUT)`` when the file has no non-empty ``text``.
+    Returns: ``PromptSet(version, text, content_sha256)``.
+    Fails with: ``PreError(INVALID_INPUT)`` when ``text`` is empty, ``prompt_version`` is not
+    semver, or the text's sha256 differs from ``content_sha256`` (``details``: version,
+    expected, actual), meaning the template changed without a version bump.
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        data = {}
+    text, version, recorded = (
+        data.get("text"),
+        data.get("prompt_version"),
+        data.get("content_sha256"),
+    )
     if not isinstance(text, str) or not text.strip():
         raise PreError(INVALID_INPUT, f"no system prompt text in {path}")
-    return text
-
-
-def load_prompts(path):
-    raise NotImplementedError("US-PRE-E00-S05")
+    if not isinstance(version, str) or not SEMVER.match(version):
+        raise PreError(INVALID_INPUT, f"prompt_version in {path} must be semver like 1.0.0")
+    actual = text_sha256(text)
+    if actual != recorded:
+        raise PreError(
+            INVALID_INPUT,
+            "template changed without prompt_version bump",
+            {"version": version, "expected": recorded, "actual": actual},
+        )
+    return PromptSet(version=version, text=text, content_sha256=actual)

@@ -1,13 +1,14 @@
 """The refine pipeline: one function that runs every step in order.
 
 How it works:
-1. Start a decision-log run; verify the model and log the runtime fingerprint (a rejected
-   model is logged with expected/actual digest and stops the run before any generation);
-   log the locked inference profile used for this run.
-2. Load the system prompt and render the request (text, SSA, controls) as the user message.
-3. Ask the backend for JSON; parse it and validate it as ``LlmExpansion``.
-4. On a parse or validation failure retry once, then fail with LLM_OUTPUT_INVALID.
-5. Add ``meta`` (the fingerprint) and return ``PreOutput``.
+1. Start a decision-log run and load the versioned system prompt.
+2. Verify the model and log the runtime fingerprint, including prompt version and seed (a
+   rejected model is logged with expected/actual digest and stops the run before any
+   generation); log the locked inference profile used for this run.
+3. Render the request (text, SSA, controls) as the user message.
+4. Ask the backend for JSON; parse it and validate it as ``LlmExpansion``.
+5. On a parse or validation failure retry once, then fail with LLM_OUTPUT_INVALID.
+6. Add ``meta`` (the fingerprint) and return ``PreOutput``.
 Later stories add their steps here (sanitize, resolve, tier, catalog, guardrail...).
 """
 
@@ -92,7 +93,7 @@ from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.llm.backend import LlmBackend
 from pre.llm.integrity import fingerprint
-from pre.llm.prompts import load_system_prompt
+from pre.llm.prompts import load_prompts
 from pre.schema import LlmExpansion, Meta, PreOutput, RefineRequest
 
 MAX_ATTEMPTS = 2
@@ -111,19 +112,22 @@ def run(
     Does: calls the backend (at most twice) and writes a decision-log record per step.
     Takes: the validated request, settings, a backend and the decision log.
     Returns: ``PreOutput`` with the model's expansion and ``meta``.
-    Fails with: MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID
-    after two unusable replies; backend errors pass through.
+    Fails with: INVALID_INPUT when the prompt file was edited without a new hash;
+    MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
+    unusable replies; backend errors pass through.
     """
     log.start_run()
+    prompts = load_prompts(settings.prompts_path)
     try:
-        # TODO(US-PRE-E00-S05): pass prompt_version.
-        runtime = fingerprint(settings.model, backend, seed=settings.inference.seed)
+        runtime = fingerprint(
+            settings.model, backend, prompt_version=prompts.version, seed=settings.inference.seed
+        )
     except PreError as exc:
         log.record("integrity", "rejected", reason=exc.message, **exc.details)
         raise
     log.record("integrity", "verified", **runtime.model_dump())
     log.record("inference", "locked", **asdict(settings.inference))
-    system = load_system_prompt(settings.prompts_path)
+    system = prompts.text
     user = build_user_message(request)
     log.record("input", "accepted", chars=len(request.text), ssa_keys=sorted(request.ssa))
     errors: list[str] = []

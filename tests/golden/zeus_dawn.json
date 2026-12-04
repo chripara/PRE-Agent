@@ -1,0 +1,30 @@
+{
+  "header": {
+    "fingerprint": {
+      "model_name": "qwen3:14b",
+      "model_sha256": null,
+      "quantization": null,
+      "runtime": "ollama",
+      "runtime_version": null,
+      "prompt_version": "1.0.0",
+      "seed": 42
+    },
+    "prompt_sha256": "93bdc710d012b62be1b0bf8f466321f71005ae4b81cc01ed3796948516bc1a1e",
+    "envelope_key": null,
+    "approved_by": null
+  },
+  "input": {
+    "text": "Zeus on Mount Olympus at dawn"
+  },
+  "expected": {
+    "positive_prompt": "Zeus, bearded god of thunder, on Mount Olympus at dawn",
+    "negative_prompt": "blurry",
+    "camera": "wide shot",
+    "lighting": "golden hour",
+    "color": "warm",
+    "composition": "rule of thirds",
+    "lora": [],
+    "controlnet": [],
+    "style_presets": []
+  }
+}

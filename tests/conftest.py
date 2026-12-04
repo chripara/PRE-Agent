@@ -1,6 +1,7 @@
 """Shared test fixtures: settings pointing at temporary files, a valid model reply, and the
 installed models the fake runtime reports (matching the pinned digest)."""
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,11 @@ VALID_REPLY = '{"positive_prompt": "Zeus, bearded god of thunder, on Mount Olymp
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     prompts = tmp_path / "system.yaml"
-    prompts.write_text("text: Reply with JSON.\n", encoding="utf-8")
+    sha = hashlib.sha256(b"Reply with JSON.").hexdigest()
+    prompts.write_text(
+        f"prompt_version: 1.0.0\ncontent_sha256: {sha}\ntext: Reply with JSON.\n",
+        encoding="utf-8",
+    )
     return Settings(
         ollama=OllamaSettings(base_url="http://127.0.0.1:11434", timeout_s=5),
         model=ModelSettings(name="qwen3:14b", digest=DIGEST),

@@ -7,16 +7,6 @@ fingerprint carried in ``meta``, the decision log and health (US-PRE-E00-S07, Q-
 names follow docs/phase-0/data-model.md (Q-17).
 """
 
-# >>> STORY-GUIDE  US-PRE-E00-S05 - System-prompt versioning
-# Purpose:       prompt_version visible in output.
-# Build:         Meta.fingerprint.prompt_version filled from the template.
-# Contract:      Meta(fingerprint, kb_version, model_tier).
-# Pattern:       Field on Meta.
-# Collaborates:  llm/prompts.py.
-# Tests:         tests/llm/test_prompts.py::test_prompt_version_in_output
-# Assumptions:   none.
-# <<< STORY-GUIDE
-
 # >>> STORY-GUIDE  US-PRE-E13-S05 - Concept provenance
 # Purpose:       Per-entity provenance in output.
 # Build:         Provenance model.
@@ -78,8 +68,9 @@ class Fingerprint(BaseModel):
     """Everything needed to tell whether two outputs came from the same model and runtime.
 
     ``model_sha256`` is the Ollama model digest; ``runtime`` is always ``ollama``.
-    ``seed`` is the locked seed (US-PRE-E00-S08); ``prompt_version`` stays ``None`` until
-    US-PRE-E00-S05.
+    ``seed`` is the locked seed (US-PRE-E00-S08) and ``prompt_version`` the active prompt
+    version (US-PRE-E00-S05). Reproducibility key = model_sha256 + quantization +
+    runtime_version + prompt_version + seed (docs/reproducibility.md).
     """
 
     model_name: str
@@ -87,8 +78,8 @@ class Fingerprint(BaseModel):
     quantization: str
     runtime: str
     runtime_version: str
-    prompt_version: str | None = None
-    seed: int | None = None
+    prompt_version: str
+    seed: int
 
 
 class Meta(BaseModel):

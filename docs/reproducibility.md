@@ -15,6 +15,22 @@ Assumptions:   A-15.
 > locked inference options below, one request at a time, on one machine with the model fully on the GPU.
 > Under that profile the same input gives byte-identical JSON. Anything outside it is best effort.
 
+## Reproducibility key (US-PRE-E00-S05)
+Two outputs are expected to be identical only when all five values match; all of them are in
+`meta.fingerprint` of every output, in the decision log and in `GET /v1/health`:
+
+| Part | Source |
+|---|---|
+| `model_sha256` | Ollama digest of the pinned model (US-PRE-E00-S07) |
+| `quantization` | Ollama model details |
+| `runtime_version` | Ollama version (replaces the story's llama-cpp version, Q-23) |
+| `prompt_version` | `prompts/system.yaml` (semver; text pinned by `content_sha256`) |
+| `seed` | `config/pre.yaml` `inference.seed` |
+
+The seed alone is not enough: a new model build, Ollama release or prompt text changes the output
+with the same seed. A prompt change therefore needs a new `prompt_version`, a new `content_sha256`
+and regenerated golden fixtures (tests/golden/README.md).
+
 ## Locked profile (US-PRE-E00-S08)
 The values live in `config/pre.yaml` (`inference`), are sent with every Ollama request and are written
 to the decision log once per run (`step: inference, decision: locked`). Change them only on purpose:
