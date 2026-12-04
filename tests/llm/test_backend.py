@@ -1,4 +1,4 @@
-"""Tests for the Ollama backend with a stubbed HTTP layer (US-PRE-BASE-S00)."""
+"""Tests for the Ollama backend with a stubbed HTTP layer (US-PRE-BASE-S00, model_info US-PRE-E00-S07)."""
 
 import io
 import json
@@ -9,7 +9,7 @@ import pytest
 from pre.constants import LLM_TIMEOUT, MODEL_INCOMPATIBLE
 from pre.errors import PreError
 from pre.llm import backend as backend_module
-from pre.llm.backend import OllamaBackend
+from pre.llm.backend import ModelInfo, OllamaBackend
 
 
 class Response(io.BytesIO):
@@ -43,6 +43,7 @@ def test_generate_sends_chat_request_and_returns_content(monkeypatch, settings):
     assert request.full_url == "http://127.0.0.1:11434/api/chat"
     assert body["model"] == "qwen3:14b"
     assert (body["stream"], body["think"], body["format"]) == (False, False, "json")
+    assert body["options"] == settings.inference.as_ollama_options()
     assert timeout == 5
 
 
@@ -50,6 +51,47 @@ def test_runtime_version(monkeypatch, settings):
     stub_urlopen(monkeypatch, {"version": "0.40.19"})
 
     assert OllamaBackend(settings).runtime_version() == "0.40.19"
+
+
+TAGS = {
+    "models": [
+        {"name": "llama3:8b", "model": "llama3:8b", "digest": "c" * 64, "details": {}},
+        {
+            "name": "qwen3:14b",
+            "model": "qwen3:14b",
+            "digest": "a" * 64,
+            "details": {"quantization_level": "Q4_K_M"},
+        },
+    ]
+}
+
+
+def test_model_info_reads_digest_and_quantization_from_tags(monkeypatch, settings):
+    sent = stub_urlopen(monkeypatch, TAGS)
+
+    info = OllamaBackend(settings).model_info("qwen3:14b")
+
+    assert info == ModelInfo(digest="a" * 64, quantization="Q4_K_M")
+    assert sent[0][0].full_url == "http://127.0.0.1:11434/api/tags"
+
+
+def test_model_info_none_when_model_not_pulled(monkeypatch, settings):
+    stub_urlopen(monkeypatch, TAGS)
+
+    assert OllamaBackend(settings).model_info("mistral:7b") is None
+
+
+def test_gpu_offload_from_ps(monkeypatch, settings):
+    ps = {"models": [{"name": "qwen3:14b", "model": "qwen3:14b", "size": 100, "size_vram": 60}]}
+    stub_urlopen(monkeypatch, ps)
+
+    assert OllamaBackend(settings).gpu_offload("qwen3:14b") == 0.6
+
+
+def test_gpu_offload_none_when_model_not_loaded(monkeypatch, settings):
+    stub_urlopen(monkeypatch, {"models": []})
+
+    assert OllamaBackend(settings).gpu_offload("qwen3:14b") is None
 
 
 @pytest.mark.parametrize(

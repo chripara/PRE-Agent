@@ -4,10 +4,13 @@
 Ollama server over its HTTP API with the standard library (no client package, Q-14);
 ``FakeBackend`` returns scripted replies for tests.
 
-Ollama details: ``POST /api/chat`` with ``stream: false`` and ``think: false`` (qwen3 would
-otherwise emit reasoning text); ``format: "json"`` until US-PRE-E00-S06 passes the full
-schema. A refused connection means the server is not running -> MODEL_INCOMPATIBLE; a
-socket timeout -> LLM_TIMEOUT. ``GET /api/version`` is used by the health check.
+Ollama details: ``POST /api/chat`` with ``stream: false``; ``think`` and ``options`` come
+only from the inference lock (US-PRE-E00-S08; ``think: false`` stops qwen3 emitting reasoning
+text); ``format: "json"`` until US-PRE-E00-S06 passes the full schema. A refused connection
+means the server is not running -> MODEL_INCOMPATIBLE; a socket timeout -> LLM_TIMEOUT.
+``GET /api/version`` gives the runtime version, ``GET /api/tags`` the installed models with
+their sha256 ``digest`` and ``details.quantization_level`` (integrity check, US-PRE-E00-S07),
+and ``GET /api/ps`` the loaded models with ``size`` and ``size_vram`` (GPU share, for health).
 """
 
 # >>> STORY-GUIDE  US-PRE-E00-S06 - Grammar-constrained decoding
@@ -20,21 +23,12 @@ socket timeout -> LLM_TIMEOUT. ``GET /api/version`` is used by the health check.
 # Assumptions:   A-6.
 # <<< STORY-GUIDE
 
-# >>> STORY-GUIDE  US-PRE-E00-S08 - Inference configuration lock
-# Purpose:       Apply the locked parameters when loading and sampling.
-# Build:         Send 'options' and 'think' only from InferenceLock.as_ollama_options(); stream=false.
-# Contract:      no other code passes sampler arguments.
-# Pattern:       Adapter detail.
-# Collaborates:  config.py.
-# Tests:         tests/test_repeatability.py
-# Assumptions:   A-8.
-# <<< STORY-GUIDE
-
 import json
 import socket
 import urllib.error
 import urllib.request
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from pre.config import Settings
@@ -42,18 +36,42 @@ from pre.constants import LLM_OUTPUT_INVALID, LLM_TIMEOUT, MODEL_INCOMPATIBLE
 from pre.errors import PreError
 
 
+@dataclass(frozen=True)
+class ModelInfo:
+    """What the runtime reports about an installed model."""
+
+    digest: str
+    quantization: str
+
+
 class LlmBackend(Protocol):
     def generate(self, system: str, user: str) -> str: ...
 
     def runtime_version(self) -> str: ...
 
+    def model_info(self, name: str) -> ModelInfo | None: ...
+
+    def gpu_offload(self, name: str) -> float | None: ...
+
 
 class FakeBackend:
-    """Test backend that returns scripted replies in order and records each call."""
+    """Test backend that returns scripted replies in order and records each call.
 
-    def __init__(self, replies: Iterable[str], version: str = "fake-1") -> None:
+    ``models`` maps a model tag to the ``ModelInfo`` the fake runtime reports for it;
+    ``offload`` is the GPU share reported for any model (``None`` = not loaded).
+    """
+
+    def __init__(
+        self,
+        replies: Iterable[str],
+        version: str = "fake-1",
+        models: Mapping[str, ModelInfo] | None = None,
+        offload: float | None = None,
+    ) -> None:
         self.replies = list(replies)
         self.version = version
+        self.models = dict(models or {})
+        self.offload = offload
         self.calls: list[tuple[str, str]] = []
 
     def generate(self, system: str, user: str) -> str:
@@ -66,11 +84,17 @@ class FakeBackend:
     def runtime_version(self) -> str:
         return self.version
 
+    def model_info(self, name: str) -> ModelInfo | None:
+        return self.models.get(name)
+
+    def gpu_offload(self, name: str) -> float | None:
+        return self.offload
+
 
 class OllamaBackend:
     """Backend for a local Ollama server.
 
-    State: base URL, model tag and timeout from ``Settings``.
+    State: base URL, model tag, timeout and the inference lock from ``Settings``.
     Use: one instance per service; calls are synchronous.
     """
 
@@ -78,11 +102,12 @@ class OllamaBackend:
         self.base_url = settings.ollama.base_url.rstrip("/")
         self.timeout_s = settings.ollama.timeout_s
         self.model = settings.model.name
+        self.lock = settings.inference
 
     def generate(self, system: str, user: str) -> str:
         """Ask the model for one JSON reply.
 
-        Does: one non-streaming ``POST /api/chat`` call.
+        Does: one non-streaming ``POST /api/chat`` call with the locked options.
         Takes: system prompt and user message.
         Returns: the assistant message content (raw text, expected to be JSON).
         Fails with: MODEL_INCOMPATIBLE (server down or model missing), LLM_TIMEOUT.
@@ -91,8 +116,9 @@ class OllamaBackend:
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
-            "think": False,
+            "think": self.lock.think,
             "format": "json",
+            "options": self.lock.as_ollama_options(),
         }
         reply = self._request("POST", "/api/chat", body)
         return str(reply.get("message", {}).get("content", ""))
@@ -100,6 +126,38 @@ class OllamaBackend:
     def runtime_version(self) -> str:
         """Return the Ollama server version (``GET /api/version``)."""
         return str(self._request("GET", "/api/version").get("version", ""))
+
+    def model_info(self, name: str) -> ModelInfo | None:
+        """Describe an installed model.
+
+        Does: one ``GET /api/tags`` call and looks up the entry whose ``name`` or ``model`` is
+        the tag.
+        Takes: the Ollama tag, e.g. ``qwen3:14b``.
+        Returns: ``ModelInfo(digest, quantization)``; ``None`` when the model is not pulled.
+        Fails with: MODEL_INCOMPATIBLE (server down), LLM_TIMEOUT.
+        """
+        for entry in self._request("GET", "/api/tags").get("models", []):
+            if name in (entry.get("name"), entry.get("model")):
+                details = entry.get("details") or {}
+                return ModelInfo(
+                    digest=str(entry.get("digest", "")),
+                    quantization=str(details.get("quantization_level", "")),
+                )
+        return None
+
+    def gpu_offload(self, name: str) -> float | None:
+        """Share of the loaded model that sits in GPU memory.
+
+        Does: one ``GET /api/ps`` call.
+        Takes: the Ollama tag.
+        Returns: ``size_vram / size`` rounded to 2 decimals (1.0 = fully on the GPU); ``None``
+        when the model is not loaded (Ollama loads it on the first request).
+        Fails with: MODEL_INCOMPATIBLE (server down), LLM_TIMEOUT.
+        """
+        for entry in self._request("GET", "/api/ps").get("models", []):
+            if name in (entry.get("name"), entry.get("model")) and entry.get("size"):
+                return round(float(entry.get("size_vram", 0)) / float(entry["size"]), 2)
+        return None
 
     def _request(
         self, method: str, path: str, body: dict[str, Any] | None = None
