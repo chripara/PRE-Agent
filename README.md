@@ -5,6 +5,7 @@ A local HTTP service that expands one English scene description into a detailed,
 
 ## What it does now
 - Base service (US-PRE-BASE-S00): `POST /v1/refine` returns a validated prompt JSON from the local Ollama model (one retry on invalid output); `GET /v1/health`; structured errors; strictly one request at a time; decision log in `logs/decisions.jsonl`.
+- Model integrity (US-PRE-E00-S07): runs only the model whose Ollama digest is pinned in `config/pre.yaml`; output `meta`, decision log and health carry the runtime fingerprint (model, digest, quantization, Ollama version); health reports the GPU share of the loaded model.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
@@ -23,7 +24,7 @@ See [docs/phase-0/overview.md](docs/phase-0/overview.md).
 ## Getting started
 - Requirements: Python 3.11; for real inference an NVIDIA GPU (target RTX 5070 Ti, 16 GB) with a current driver, and Ollama running locally with `OLLAMA_NUM_PARALLEL=1` and `ollama pull qwen3:14b` (see [environment](docs/phase-0/environment.md)).
 - Install: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` .
-- Configure: `config/pre.yaml`.
+- Configure: `config/pre.yaml`. Set `model.digest` to the digest Ollama reports for the model (`curl -s http://127.0.0.1:11434/api/tags`, field `digest` of `qwen3:14b`); until then refine and health answer 503 `MODEL_INCOMPATIBLE` (fail closed).
 - Run: `uvicorn pre.api:create_default_app --factory --host 127.0.0.1 --port 8080 --workers 1` (config: `config/pre.yaml`, override with `PRE_CONFIG`), then `POST /v1/refine` with `{"text": "Zeus on Olympus at dawn"}`.
 - Test: `pytest` (real-model tests with Ollama running: `pytest -m model`). CI: `.github/workflows/ci.yml`. Lint: `ruff check . && ruff format --check . && mypy pre`.
 - Database migrations: none (no database).

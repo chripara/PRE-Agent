@@ -1,26 +1,32 @@
-"""Tests for the refine pipeline (US-PRE-BASE-S00)."""
+"""Tests for the refine pipeline (US-PRE-BASE-S00, integrity step US-PRE-E00-S07)."""
 
 import json
 
 import pytest
 
-from pre.constants import LLM_OUTPUT_INVALID
+from pre.constants import LLM_OUTPUT_INVALID, MODEL_INCOMPATIBLE
 from pre.errors import PreError
-from pre.llm.backend import FakeBackend
+from pre.llm.backend import FakeBackend, ModelInfo
 from pre.pipeline import run
 from pre.schema import RefineRequest
-from tests.conftest import VALID_REPLY
+from tests.conftest import DIGEST, MODELS, VALID_REPLY
 
 
 def test_run_returns_valid_output_with_fake_backend(settings, log):
-    output = run(RefineRequest(text="Zeus on Olympus"), settings, FakeBackend([VALID_REPLY]), log)
+    output = run(
+        RefineRequest(text="Zeus on Olympus"),
+        settings,
+        FakeBackend([VALID_REPLY], models=MODELS),
+        log,
+    )
 
     assert output.positive_prompt.startswith("Zeus")
-    assert output.meta.model_name == "qwen3:14b"
+    assert output.meta.fingerprint.model_name == "qwen3:14b"
+    assert output.meta.fingerprint.model_sha256 == DIGEST
 
 
 def test_user_message_carries_text_ssa_and_controls(settings, log):
-    backend = FakeBackend([VALID_REPLY])
+    backend = FakeBackend([VALID_REPLY], models=MODELS)
     request = RefineRequest(text="a fox", ssa={"scene": "forest"}, controls={"lora": ["ink_v1"]})
 
     run(request, settings, backend, log)
@@ -33,7 +39,7 @@ def test_user_message_carries_text_ssa_and_controls(settings, log):
 
 @pytest.mark.parametrize("bad", ["not json", '{"positive_prompt": "x"}'])
 def test_invalid_output_retried_once_then_succeeds(settings, log, bad):
-    backend = FakeBackend([bad, VALID_REPLY])
+    backend = FakeBackend([bad, VALID_REPLY], models=MODELS)
 
     output = run(RefineRequest(text="a fox"), settings, backend, log)
 
@@ -42,7 +48,7 @@ def test_invalid_output_retried_once_then_succeeds(settings, log, bad):
 
 
 def test_invalid_output_retried_once_then_error(settings, log):
-    backend = FakeBackend(["not json", "still not json", VALID_REPLY])
+    backend = FakeBackend(["not json", "still not json", VALID_REPLY], models=MODELS)
 
     with pytest.raises(PreError) as caught:
         run(RefineRequest(text="a fox"), settings, backend, log)
@@ -52,13 +58,49 @@ def test_invalid_output_retried_once_then_error(settings, log):
 
 
 def test_each_step_writes_decision_record(settings, log):
-    run(RefineRequest(text="a fox"), settings, FakeBackend(["oops", VALID_REPLY]), log)
+    run(
+        RefineRequest(text="a fox"),
+        settings,
+        FakeBackend(["oops", VALID_REPLY], models=MODELS),
+        log,
+    )
 
     steps = [(r["step"], r["decision"]) for r in log.records]
     assert steps == [
+        ("integrity", "verified"),
         ("input", "accepted"),
         ("validate", "rejected"),
         ("validate", "accepted"),
         ("output", "returned"),
     ]
     assert len({r["run_id"] for r in log.records}) == 1
+
+
+def test_fingerprint_logged_with_run(settings, log):
+    run(RefineRequest(text="a fox"), settings, FakeBackend([VALID_REPLY], models=MODELS), log)
+
+    data = log.records[0]["data"]
+    assert data["model_sha256"] == DIGEST
+    assert set(data) == {
+        "model_name",
+        "model_sha256",
+        "quantization",
+        "runtime",
+        "runtime_version",
+        "prompt_version",
+        "seed",
+    }
+
+
+def test_wrong_model_logged_and_stops_before_generation(settings, log):
+    other = {"qwen3:14b": ModelInfo(digest="b" * 64, quantization="Q4_K_M")}
+    backend = FakeBackend([VALID_REPLY], models=other)
+
+    with pytest.raises(PreError) as caught:
+        run(RefineRequest(text="a fox"), settings, backend, log)
+
+    assert caught.value.code == MODEL_INCOMPATIBLE
+    assert backend.calls == []
+    record = log.records[0]
+    assert (record["step"], record["decision"]) == ("integrity", "rejected")
+    assert (record["data"]["expected"], record["data"]["actual"]) == (DIGEST, "b" * 64)

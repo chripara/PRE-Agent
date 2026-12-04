@@ -54,7 +54,10 @@ class OllamaSettings:
 
 @dataclass(frozen=True)
 class ModelSettings:
+    """The model the engine runs: Ollama tag and its pinned digest (``None`` = not set)."""
+
     name: str
+    digest: str | None
 
 
 @dataclass(frozen=True)
@@ -86,13 +89,15 @@ def load_settings(path: Path) -> Settings:
         raise PreError(INVALID_INPUT, f"config must have top-level keys {sorted(expected)}")
     base = path.parent
     ollama = _section(data, "ollama", {"base_url", "timeout_s"})
-    model = _section(data, "model", {"name"})
+    model = _section(data, "model", {"name", "digest"})
     log_path = data["decision_log_path"]
     return Settings(
         ollama=OllamaSettings(
             base_url=str(ollama["base_url"]), timeout_s=float(ollama["timeout_s"])
         ),
-        model=ModelSettings(name=str(model["name"])),
+        model=ModelSettings(
+            name=str(model["name"]), digest=str(model["digest"]) if model["digest"] else None
+        ),
         prompts_path=(base / data["prompts_path"]).resolve(),
         decision_log_path=(base / log_path).resolve() if log_path else None,
     )
