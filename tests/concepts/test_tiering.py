@@ -77,21 +77,20 @@ def test_no_escalation_record_when_tier_available(settings, log):
     assert [r["decision"] for r in log.records if r["step"] == "tier"] == ["chosen"]
 
 
-def test_project_config_has_only_tier0():
+def test_project_config_has_three_tiers():
     settings = load_settings(REPO / "config" / "pre.yaml")
 
-    assert settings.available_tiers() == (0,)
+    assert settings.available_tiers() == (0, 1, 2)
     assert settings.model_for(0) == settings.model
+    assert [settings.model_for(t).name for t in (0, 1, 2)] == ["qwen3:4b", "qwen3:8b", "qwen3:14b"]
 
 
-def test_configured_higher_tier_rejected(tmp_path):
+def test_tier_without_name_rejected(tmp_path):
     text = (REPO / "config" / "pre.yaml").read_text(encoding="utf-8")
     config = tmp_path / "pre.yaml"
-    config.write_text(
-        text.replace("  1: null", "  1: {name: 'qwen3:8b', digest: null}"), encoding="utf-8"
-    )
+    config.write_text(text.replace("    name: qwen3:8b\n", ""), encoding="utf-8")
 
     with pytest.raises(PreError) as caught:
         load_settings(config)
 
-    assert "Q-25" in caught.value.message
+    assert "tiers.1" in caught.value.message

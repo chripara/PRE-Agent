@@ -1,5 +1,6 @@
 """Tests for the Ollama backend with a stubbed HTTP layer (US-PRE-BASE-S00, model_info
-US-PRE-E00-S07, decoding schema US-PRE-E00-S06, token count US-PRE-E00-S09)."""
+US-PRE-E00-S07, decoding schema US-PRE-E00-S06, token count US-PRE-E00-S09, model per call
+US-PRE-E13-S06)."""
 
 import io
 import json
@@ -144,3 +145,14 @@ def test_count_tokens_without_count_fails(monkeypatch, settings):
         OllamaBackend(settings).count_tokens("sys", "user")
 
     assert caught.value.code == MODEL_INCOMPATIBLE
+
+
+def test_generate_and_count_use_the_given_model(monkeypatch, settings):
+    sent = stub_urlopen(monkeypatch, {"message": {"content": "{}"}, "prompt_eval_count": 3})
+    backend = OllamaBackend(settings)
+
+    backend.generate("sys", "user", SCHEMA, "qwen3:8b")
+    backend.count_tokens("sys", "user", "qwen3:8b")
+    backend.generate("sys", "user", SCHEMA)
+
+    assert [json.loads(r.data)["model"] for r, _ in sent] == ["qwen3:8b", "qwen3:8b", "qwen3:14b"]

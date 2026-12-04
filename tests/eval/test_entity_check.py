@@ -1,22 +1,25 @@
 """Criterion tests for the entity-interpretation check (US-PRE-E11-S04).
 
 C1 is / is_NOT check. C2 the name alone fails. C3 a failure is logged with the missing and
-violating attributes and routed to tier escalation (unavailable while only Tier 0 exists).
+violating attributes and routed to tier escalation (logged as not run when a higher tier is
+configured, US-PRE-E13-S06).
 C4 offline against the versioned KB.
 """
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from pre.concepts.kb import load_kb
 from pre.concepts.resolver import resolve
+from pre.config import ModelSettings
 from pre.eval.entity_check import check
-from pre.llm.backend import FakeBackend
+from pre.llm.backend import FakeBackend, ModelInfo
 from pre.pipeline import run
 from pre.schema import LlmExpansion, RefineRequest
-from tests.conftest import MODELS, VALID_REPLY
+from tests.conftest import DIGEST, MODELS, VALID_REPLY
 
 REPO = Path(__file__).resolve().parents[2]
 KB = load_kb(REPO / "data" / "kb" / "concepts.yaml")
@@ -116,3 +119,22 @@ def test_pass_logged(settings, log):
 
     record = next(r for r in log.records if r["step"] == "entity_check")
     assert (record["decision"], record["data"]) == ("passed", {"concepts": 1})
+
+
+def test_failure_names_next_tier_when_configured(settings, log):
+    reply = json.dumps(BASE | {"positive_prompt": "Zeus, a generic warrior on a mountain"})
+    tier1 = ModelSettings(name="qwen3:8b", digest=DIGEST)
+    models = MODELS | {"qwen3:8b": ModelInfo(digest=DIGEST, quantization="Q4_K_M")}
+
+    run(
+        RefineRequest(text="Zeus on a mountain"),
+        replace(settings, tiers={1: tier1}),
+        FakeBackend([reply], models=models),
+        log,
+    )
+
+    escalation = [r for r in log.records if r["step"] == "entity_check"][1]
+    assert (escalation["decision"], escalation["data"]) == (
+        "escalation_not_run",
+        {"tier": 0, "next_tier": 1},
+    )

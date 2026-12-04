@@ -5,8 +5,9 @@ missing keys, so a typo in the config fails at start-up instead of being ignored
 ``catalog_path`` points at the versioned resource catalog (US-PRE-E07-S03), ``kb_path`` at the
 concept knowledge base (US-PRE-E13-S01).
 ``tiers`` holds the models of Tier 1 and Tier 2 for confidence-based tiering (US-PRE-E13-S04);
-Tier 0 is ``model``. Both are ``null`` for now (Q-25): a non-null tier fails the load, because
-running a second model needs its own backend and digest check, which come when one is chosen.
+Tier 0 is ``model``. Each tier is ``null`` (not configured) or ``{name, digest}`` like ``model``
+(US-PRE-E13-S06); a configured tier's digest is checked before that tier runs, so a tier with
+``digest: null`` fails closed when a request needs it.
 ``InferenceLock`` is the locked inference profile (US-PRE-E00-S08): every option the backend
 sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducibility.md).
 ``num_predict`` caps the reply and is the output reserve of the token budget (US-PRE-E00-S09).
@@ -122,6 +123,15 @@ def _inference_lock(section: dict[str, Any]) -> InferenceLock:
         raise PreError(INVALID_INPUT, f"config section 'inference' has a bad value: {exc}") from exc
 
 
+def _model(section: Any, name: str) -> ModelSettings:
+    data = _section({name: section}, name, {"name", "digest"})
+    if not isinstance(data["name"], str) or not data["name"].strip():
+        raise PreError(INVALID_INPUT, f"config section '{name}': name must be a non-empty string")
+    return ModelSettings(
+        name=data["name"].strip(), digest=str(data["digest"]) if data["digest"] else None
+    )
+
+
 def _guardrail(section: Any, base: Path) -> GuardrailSettings:
     data = _section({"guardrail": section}, "guardrail", {"enabled", "policy", "terms_path"})
     if not isinstance(data["enabled"], bool) or data["policy"] not in ("remove", "reject"):
@@ -141,8 +151,8 @@ def load_settings(path: Path) -> Settings:
     Does: reads the YAML file; relative paths inside it are resolved against the file's folder.
     Takes: path to ``pre.yaml``.
     Returns: frozen ``Settings``.
-    Fails with: ``PreError(INVALID_INPUT)`` when the file has unknown, missing or malformed keys,
-    or sets a model for Tier 1 or Tier 2 (not supported yet, Q-25).
+    Fails with: ``PreError(INVALID_INPUT)`` when the file has unknown, missing or malformed keys
+    (a configured tier must have ``name`` and ``digest``, like ``model``).
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     expected = {
@@ -171,28 +181,24 @@ def load_settings(path: Path) -> Settings:
     base = path.parent
     guardrail = _guardrail(data["guardrail"], base) if "guardrail" in data else GuardrailSettings()
     ollama = _section(data, "ollama", {"base_url", "timeout_s"})
-    model = _section(data, "model", {"name", "digest"})
     inference = _section(data, "inference", {f.name for f in fields(InferenceLock)})
-    tiers = _section(data, "tiers", {1, 2})
-    if any(value is not None for value in tiers.values()):
-        raise PreError(
-            INVALID_INPUT,
-            "config section 'tiers': only Tier 0 (model) is supported for now; "
-            "leave tiers 1 and 2 null (Q-25)",
-        )
+    tiers = {
+        tier: _model(value, f"tiers.{tier}")
+        for tier, value in _section(data, "tiers", {1, 2}).items()
+        if value is not None
+    }
     log_path = data["decision_log_path"]
     return Settings(
         ollama=OllamaSettings(
             base_url=str(ollama["base_url"]), timeout_s=float(ollama["timeout_s"])
         ),
-        model=ModelSettings(
-            name=str(model["name"]), digest=str(model["digest"]) if model["digest"] else None
-        ),
+        model=_model(data.get("model"), "model"),
         inference=_inference_lock(inference),
         prompts_path=(base / data["prompts_path"]).resolve(),
         catalog_path=(base / data["catalog_path"]).resolve(),
         kb_path=(base / data["kb_path"]).resolve(),
         decision_log_path=(base / log_path).resolve() if log_path else None,
+        tiers=tiers,
         hardware_class=hardware_class.strip() if hardware_class else None,
         guardrail=guardrail,
     )

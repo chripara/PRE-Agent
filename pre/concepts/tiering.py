@@ -8,7 +8,8 @@ Rules (A-20, Q-20; thresholds in ``HIGH`` and ``PARTIAL``):
   candidate for a KB addition.
 The wanted tier is the highest any entity asks for. When it is not configured, the router uses
 the highest configured tier below it and reports ``escalation_available = False``; the
-pipeline logs that. Today only Tier 0 is configured (Q-25), so every request runs on it.
+pipeline logs that. Which tiers are configured comes from ``config/pre.yaml`` (US-PRE-E13-S06:
+qwen3:4b / 8b / 14b for Tier 0 / 1 / 2).
 """
 
 from collections.abc import Iterable, Sequence

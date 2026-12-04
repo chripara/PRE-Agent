@@ -15,6 +15,9 @@ How it works:
    Choose the model tier from the resolutions (US-PRE-E13-S04): Tier 0 when every entity is a
    high-confidence KB hit, 1 for a partial entry, 2 for an unknown name; an unconfigured tier
    falls back to the highest configured one and the log says escalation was unavailable.
+   A chosen tier above 0 runs its own model (US-PRE-E13-S06): that model is verified against
+   its pinned digest first (rejected -> MODEL_INCOMPATIBLE, before any generation) and its
+   fingerprint goes into ``meta``; token counting and generation use that model.
 4. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
    message against ``num_ctx - num_predict``; drop optional parts in a fixed, logged order;
    fail with INVALID_INPUT (context_overflow) if the user text alone does not fit.
@@ -35,9 +38,10 @@ How it works:
 9. Check the interpretation of every KB-resolved entity (US-PRE-E11-S04,
    ``pre.eval.entity_check``): at least two ``is`` attributes present and no ``is_NOT``. The
    result is logged (``entity_check passed`` or ``failed`` with the missing and violating
-   attributes). A failure would escalate to a higher tier; only Tier 0 exists (Q-25), so it is
-   logged as ``escalation_unavailable`` and the output is returned. It is not retried: with the
-   locked greedy profile the same prompt gives the same reply.
+   attributes). A failure is logged as ``escalation_not_run`` with the next configured tier
+   (US-PRE-E13-S06; re-running on it is not automatic yet, Q-25), or ``escalation_unavailable``
+   when no higher tier is configured, and the output is returned. It is not retried on the same
+   tier: with the locked greedy profile the same prompt gives the same reply.
 10. Apply the output content guardrail last (US-PRE-E12-S01, ``pre.guardrail``), only when
     enabled: banned terms are removed or the run is rejected, and the decision is logged.
 """
@@ -135,7 +139,8 @@ def run(
     or the KB is malformed, or the user text does not fit the context (``details.reason``:
     context_overflow); RESOURCE_NOT_FOUND when ``controls`` names a resource the catalog does
     not have (before any generation);
-    MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
+    MODEL_INCOMPATIBLE when the Tier 0 model, or the model of the chosen higher tier, is not the
+    pinned one; LLM_OUTPUT_INVALID after two
     replies without a JSON object or failing validation (``details``: errors per attempt,
     structural = at least one reply had no JSON object), or when the enabled guardrail
     rejects banned terms (``details.reason``: guardrail); backend errors pass through.
@@ -175,13 +180,23 @@ def run(
     )
     if not choice.escalation_available:
         log.record("tier", "escalation_unavailable", wanted=choice.wanted, used=choice.tier)
+    model = settings.model_for(choice.tier)
+    if choice.tier != 0:
+        try:
+            runtime = fingerprint(
+                model, backend, prompt_version=prompts.version, seed=settings.inference.seed
+            )
+        except PreError as exc:
+            log.record("integrity", "rejected", tier=choice.tier, reason=exc.message, **exc.details)
+            raise
+        log.record("integrity", "verified", tier=choice.tier, **runtime.model_dump())
     entities = provenance(resolutions, grounding, kb.kb_version, choice.tier, lock.seed)
-    parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
+    parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log, model.name)
     system, user = parts.system, parts.user_message()
     errors: list[str] = []
     schema = build_format()
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        raw = backend.generate(system, user, schema)
+        raw = backend.generate(system, user, schema, model.name)
         try:
             data, objects = extract_json(raw)
         except PreError:
@@ -213,11 +228,17 @@ def run(
                 missing=interpretation.missing,
                 violating=interpretation.violating,
             )
-            log.record("entity_check", "escalation_unavailable", tier=choice.tier)
+            higher = [t for t in settings.available_tiers() if t > choice.tier]
+            if higher:
+                log.record(
+                    "entity_check", "escalation_not_run", tier=choice.tier, next_tier=higher[0]
+                )
+            else:
+                log.record("entity_check", "escalation_unavailable", tier=choice.tier)
         guard = settings.guardrail
         if guard.enabled and guard.terms_path is not None:
             output = apply_guardrail(output, guard, load_terms(guard.terms_path), log)
-        log.record("output", "returned", model=settings.model.name)
+        log.record("output", "returned", model=model.name, tier=choice.tier)
         return output
     raise PreError(
         LLM_OUTPUT_INVALID,
