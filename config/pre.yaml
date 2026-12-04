@@ -15,6 +15,9 @@
 # hardware_class (optional): this machine's class for the reproducibility envelope (US-PRE-E11-S03),
 # GPU + VRAM + driver, e.g. "rtx5070ti-16g/driver-576.02" (A-15; the Ollama version is already in the
 # fingerprint). null = no envelope key: golden outputs are then checked by schema + rubric only.
+# guardrail (optional): output content filter (US-PRE-E12-S01), off by default. When enabled, banned
+# terms from terms_path are matched as whole words, case-insensitively, in the generated prompt fields;
+# policy remove deletes them, policy reject fails the request (502 LLM_OUTPUT_INVALID). Logged per run.
 
 ollama:
   base_url: http://127.0.0.1:11434
@@ -42,3 +45,7 @@ tiers:
   1: null
   2: null
 hardware_class: null
+guardrail:
+  enabled: false
+  policy: remove
+  terms_path: ../data/banned_terms.yaml

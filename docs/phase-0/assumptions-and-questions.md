@@ -23,7 +23,7 @@
 | A-14 | Golden approval is a separate CLI command run by a person; R3/E11-S02: a separate `POST /v1/golden/approve` call with the approver's name (no authentication, localhost, Q-29) | E11-S02 | low |
 | A-15 | Hardware class = arch + build flags string in config; E11-S03: optional `hardware_class` string in `config/pre.yaml`, written by hand as GPU + VRAM + driver (e.g. `rtx5070ti-16g/driver-576.02`); Ollama version comes from the fingerprint; null = no envelope key, semantic checks only | E11-S03 | low |
 | A-16 | (R2) Entity eval passes if >= 2 `is` terms present (all if fewer than 2) and no `is_NOT`; E11-S04: case-insensitive substrings, an `is_NOT` term the user names is allowed (A-24); failure is logged and escalation is unavailable (Q-25), no same-prompt retry | E11-S04 | medium |
-| A-17 | Guardrail: whole-word, case-insensitive | E12-S01 | low |
+| A-17 | Guardrail: whole-word, case-insensitive; E12-S01: regex word boundaries, applied to positive_prompt and the four descriptive fields, not to negative_prompt | E12-S01 | low |
 | A-18 | KB is a YAML file; E13-S01: first entries Zeus and Hercules only, more to be curated by the TD | E13-S01 | medium |
 | A-19 | Gazetteer + capitalized spans instead of NER model; E13-S02: function words trimmed from capitalized runs, so sentence-initial common words are skipped but unknown names are kept; confidence weights exact 1.0, alias 0.95, embedding threshold 0.85 | E13-S02 | medium |
 | A-20 | Tier thresholds 0.9 / 0.6; only Tier 0 configured; E13-S04: any resolved entity below 0.9 asks for Tier 1 (0.6 only names the band), an unknown name for Tier 2; a configured Tier 1/2 is rejected until Q-25 adds a model | E13-S04 | low |

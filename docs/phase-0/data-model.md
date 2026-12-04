@@ -30,7 +30,7 @@ erDiagram
 | PROMPT_TEMPLATE | prompts/system.yaml | prompt_version, content_sha256, text | E00-S05 | partly |
 | GOLDEN_FIXTURE | tests/golden/*.json | header {fingerprint, prompt_sha256, envelope_key, approved_by, changes (E11-S02)}, input, expected | E00-S05, E11-S02 | partly; E00-S05 added prompt_sha256 (gate for edits without a bump) |
 | DECISION_RECORD | decision log JSONL | ts, run_id, step, decision, data{} | BASE | yes |
-| BANNED_TERMS | data/banned_terms.yaml | version, enabled (bool, default false), policy (remove/reject), terms[] | E12-S01 | partly |
+| BANNED_TERMS | data/banned_terms.yaml | version, terms[] (E12-S01: enabled and policy moved to `config/pre.yaml` `guardrail`) | E12-S01 | partly |
 
 Constraints worth noting: unique `canonical_id` and aliases in the KB (load fails otherwise); `prompt_version` must change when `content_sha256` changes.
 

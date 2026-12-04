@@ -38,18 +38,9 @@ How it works:
    attributes). A failure would escalate to a higher tier; only Tier 0 exists (Q-25), so it is
    logged as ``escalation_unavailable`` and the output is returned. It is not retried: with the
    locked greedy profile the same prompt gives the same reply.
-Later stories add their steps here (guardrail...).
+10. Apply the output content guardrail last (US-PRE-E12-S01, ``pre.guardrail``), only when
+    enabled: banned terms are removed or the run is rejected, and the decision is logged.
 """
-
-# >>> STORY-GUIDE  US-PRE-E12-S01 - Guardrail
-# Purpose:       Apply guardrail last.
-# Build:         Call guardrail.apply().
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  guardrail.py.
-# Tests:         tests/test_guardrail.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 from dataclasses import asdict, replace
 from typing import Literal
@@ -66,6 +57,8 @@ from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
 from pre.errors import PreError
 from pre.eval.entity_check import check as check_entities
+from pre.guardrail import apply as apply_guardrail
+from pre.guardrail import load_terms
 from pre.llm.backend import LlmBackend
 from pre.llm.budget import ContextParts, fit
 from pre.llm.extract import extract_json
@@ -144,7 +137,8 @@ def run(
     not have (before any generation);
     MODEL_INCOMPATIBLE when the model is not the pinned one; LLM_OUTPUT_INVALID after two
     replies without a JSON object or failing validation (``details``: errors per attempt,
-    structural = at least one reply had no JSON object); backend errors pass through.
+    structural = at least one reply had no JSON object), or when the enabled guardrail
+    rejects banned terms (``details.reason``: guardrail); backend errors pass through.
     """
     log.start_run()
     prompts = load_prompts(settings.prompts_path)
@@ -220,6 +214,9 @@ def run(
                 violating=interpretation.violating,
             )
             log.record("entity_check", "escalation_unavailable", tier=choice.tier)
+        guard = settings.guardrail
+        if guard.enabled and guard.terms_path is not None:
+            output = apply_guardrail(output, guard, load_terms(guard.terms_path), log)
         log.record("output", "returned", model=settings.model.name)
         return output
     raise PreError(

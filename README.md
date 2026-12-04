@@ -23,6 +23,7 @@ A local HTTP service that expands one English scene description into a detailed,
 - Reproducibility envelope (US-PRE-E11-S03): identical bytes are promised only on the same model, Ollama version, prompt, settings and machine class; set `hardware_class` in `config/pre.yaml` to name yours. Other machines are checked for the same meaning instead (`python -m pre.eval.harness --golden`).
 - Golden outputs (US-PRE-E11-S02): when the model, Ollama or prompt changes, `POST /v1/golden/regenerate` shows what the approved outputs would become and why; nothing changes until you call `POST /v1/golden/approve` with your name.
 - Entity meaning check (US-PRE-E11-S04): for each name the KB knows, the prompt must carry at least two of its attributes and none of its known confusions ("Zeus, a warrior on a mountain" fails). Failures are written to the decision log and scored by the quality harness.
+- Content guardrail (US-PRE-E12-S01, off by default): list unwanted words in `data/banned_terms.yaml` and set `guardrail.enabled: true` in `config/pre.yaml`; they are removed from the generated prompt, or the request is refused with `policy: reject`.
 
 Next stories: see the build order in [docs/phase-0/dependency-graph.md](docs/phase-0/dependency-graph.md).
 
