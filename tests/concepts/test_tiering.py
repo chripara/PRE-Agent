@@ -1,27 +1,97 @@
-# >>> STORY-GUIDE  US-PRE-E13-S04 - tests
-# Purpose:       Criterion tests for US-PRE-E13-S04.
-# Build:         One test per criterion; implement with the story.
-# Contract:      names state the behaviour.
-# Pattern:       pytest; fake backend fixture.
-# Collaborates:  see story-breakdown.md
-# Tests:         tests/concepts/test_tiering.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
+"""Tests for confidence-based model tiering (US-PRE-E13-S04)."""
+
+from pathlib import Path
 
 import pytest
 
+from pre.concepts.resolver import Resolution
+from pre.concepts.tiering import TierChoice, choose_tier
+from pre.config import load_settings
+from pre.errors import PreError
+from pre.llm.backend import FakeBackend
+from pre.pipeline import run
+from pre.schema import RefineRequest
+from tests.conftest import MODELS, VALID_REPLY
 
-@pytest.mark.skip(reason="US-PRE-E13-S04: not implemented")
-def test_high_confidence_tier0(): ...
+REPO = Path(__file__).resolve().parents[2]
+ZEUS = Resolution("Zeus", 0, 4, "zeus", 1.0, "exact")
+THIN = Resolution("Herc", 9, 13, "hercules", 0.7, "alias")
+ATHENA = Resolution("Athena", 18, 24, None, 0.0, "unknown")
+ALL_TIERS = (0, 1, 2)
 
 
-@pytest.mark.skip(reason="US-PRE-E13-S04: not implemented")
-def test_partial_tier1(): ...
+def test_high_confidence_tier0():
+    assert choose_tier([ZEUS], ALL_TIERS) == TierChoice(0, 0, "all_high_confidence", True)
+    assert choose_tier([], ALL_TIERS) == TierChoice(0, 0, "no_entities", True)
 
 
-@pytest.mark.skip(reason="US-PRE-E13-S04: not implemented")
-def test_unknown_tier2(): ...
+def test_partial_tier1():
+    assert choose_tier([ZEUS, THIN], ALL_TIERS) == TierChoice(1, 1, "partial_kb_entry", True)
 
 
-@pytest.mark.skip(reason="US-PRE-E13-S04: not implemented")
-def test_single_model_fallback_logged(): ...
+def test_unknown_tier2():
+    choice = choose_tier([ATHENA, ZEUS, THIN, ATHENA], ALL_TIERS)
+
+    assert choice == TierChoice(2, 2, "unknown_entity", True, ("Athena",))
+
+
+def test_choice_is_pure():
+    resolutions = [ZEUS, THIN]
+
+    assert choose_tier(resolutions, [2, 0, 1]) == choose_tier(list(resolutions), ALL_TIERS)
+    assert resolutions == [ZEUS, THIN]
+
+
+def test_missing_tier_falls_back_to_highest_configured():
+    assert choose_tier([ATHENA], (0, 1)) == TierChoice(1, 2, "unknown_entity", False, ("Athena",))
+    assert choose_tier([THIN], (0,)) == TierChoice(0, 1, "partial_kb_entry", False)
+
+
+def test_single_model_fallback_logged(settings, log):
+    backend = FakeBackend([VALID_REPLY], models=MODELS)
+
+    output = run(RefineRequest(text="Zeus meets Athena"), settings, backend, log)
+
+    assert output.meta.model_tier == 0
+    tier = [r for r in log.records if r["step"] == "tier"]
+    assert [(r["decision"], r["data"]) for r in tier] == [
+        (
+            "chosen",
+            {
+                "tier": 0,
+                "wanted": 2,
+                "reason": "unknown_entity",
+                "model": "qwen3:14b",
+                "kb_candidates": ["Athena"],
+            },
+        ),
+        ("escalation_unavailable", {"wanted": 2, "used": 0}),
+    ]
+
+
+def test_no_escalation_record_when_tier_available(settings, log):
+    run(
+        RefineRequest(text="Zeus at dawn"), settings, FakeBackend([VALID_REPLY], models=MODELS), log
+    )
+
+    assert [r["decision"] for r in log.records if r["step"] == "tier"] == ["chosen"]
+
+
+def test_project_config_has_only_tier0():
+    settings = load_settings(REPO / "config" / "pre.yaml")
+
+    assert settings.available_tiers() == (0,)
+    assert settings.model_for(0) == settings.model
+
+
+def test_configured_higher_tier_rejected(tmp_path):
+    text = (REPO / "config" / "pre.yaml").read_text(encoding="utf-8")
+    config = tmp_path / "pre.yaml"
+    config.write_text(
+        text.replace("  1: null", "  1: {name: 'qwen3:8b', digest: null}"), encoding="utf-8"
+    )
+
+    with pytest.raises(PreError) as caught:
+        load_settings(config)
+
+    assert "Q-25" in caught.value.message

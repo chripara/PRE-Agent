@@ -12,6 +12,9 @@ How it works:
    ``is`` / ``is_NOT`` facts for the resolved concepts go into the ``grounding`` field of the
    data section as an authoritative block (US-PRE-E13-S03); ``is_NOT`` items the user text
    names are left out, so the user's scene wins; concepts and left-out items are logged.
+   Choose the model tier from the resolutions (US-PRE-E13-S04): Tier 0 when every entity is a
+   high-confidence KB hit, 1 for a partial entry, 2 for an unknown name; an unconfigured tier
+   falls back to the highest configured one and the log says escalation was unavailable.
 4. Fit the context into the token budget (US-PRE-E00-S09): measure system prompt + user
    message against ``num_ctx - num_predict``; drop optional parts in a fixed, logged order;
    fail with INVALID_INPUT (context_overflow) if the user text alone does not fit.
@@ -25,20 +28,10 @@ How it works:
    for that the catalog lacks fails with RESOURCE_NOT_FOUND before any generation; after
    validation, every LoRA, ControlNet type and style preset the model suggested that is not in
    the catalog is dropped and logged.
-8. Add ``meta`` (the fingerprint and the KB version, US-PRE-E13-S01; the KB is loaded once per
-   run and logged) and return ``PreOutput``.
-Later stories add their steps here (resolve, tier, guardrail...).
+8. Add ``meta`` (the fingerprint, the KB version, US-PRE-E13-S01, and the model tier,
+   US-PRE-E13-S04; the KB is loaded once per run and logged) and return ``PreOutput``.
+Later stories add their steps here (provenance, guardrail...).
 """
-
-# >>> STORY-GUIDE  US-PRE-E13-S04 - Model tiering
-# Purpose:       Pick backend by tier.
-# Build:         Call choose_tier(); log tier and model.
-# Contract:      —
-# Pattern:       Step in run().
-# Collaborates:  concepts/tiering.py.
-# Tests:         tests/concepts/test_tiering.py
-# Assumptions:   none.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E13-S05 - Provenance
 # Purpose:       Fill output.entities.
@@ -68,6 +61,7 @@ from pre.catalog import check_requested, ground, load_catalog
 from pre.concepts.grounding import grounding_block
 from pre.concepts.kb import load_kb
 from pre.concepts.resolver import resolve
+from pre.concepts.tiering import choose_tier
 from pre.config import Settings
 from pre.constants import LLM_OUTPUT_INVALID
 from pre.decision_log import DecisionLog
@@ -141,6 +135,18 @@ def run(
     grounding = grounding_block(resolutions, kb, parts.text)
     log.record("grounding", "built", concepts=list(grounding.concepts), skipped=grounding.skipped)
     parts = replace(parts, grounding=grounding.text)
+    choice = choose_tier(resolutions, settings.available_tiers())
+    log.record(
+        "tier",
+        "chosen",
+        tier=choice.tier,
+        wanted=choice.wanted,
+        reason=choice.reason,
+        model=settings.model_for(choice.tier).name,
+        kb_candidates=list(choice.kb_candidates),
+    )
+    if not choice.escalation_available:
+        log.record("tier", "escalation_unavailable", wanted=choice.wanted, used=choice.tier)
     parts = fit(parts, lock.num_ctx, lock.num_predict, backend, log)
     system, user = parts.system, parts.user_message()
     errors: list[str] = []
@@ -163,7 +169,8 @@ def run(
             continue
         log.record("validate", "accepted", attempt=attempt)
         output = PreOutput(
-            **expansion.model_dump(), meta=Meta(fingerprint=runtime, kb_version=kb.kb_version)
+            **expansion.model_dump(),
+            meta=Meta(fingerprint=runtime, kb_version=kb.kb_version, model_tier=choice.tier),
         )
         output = ground(output, catalog, request.controls, log)
         log.record("output", "returned", model=settings.model.name)

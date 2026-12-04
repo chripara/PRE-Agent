@@ -1,5 +1,5 @@
 """Tests for settings loading (US-PRE-BASE-S00, model digest US-PRE-E00-S07, inference lock
-US-PRE-E00-S08, reply cap num_predict US-PRE-E00-S09)."""
+US-PRE-E00-S08, reply cap num_predict US-PRE-E00-S09, tiers US-PRE-E13-S04)."""
 
 from pathlib import Path
 
@@ -29,6 +29,7 @@ prompts_path: prompts/system.yaml
 catalog_path: data/catalog.yaml
 kb_path: data/kb/concepts.yaml
 decision_log_path: null
+tiers: {1: null, 2: null}
 """
 
 

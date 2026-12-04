@@ -1,13 +1,57 @@
-# >>> STORY-GUIDE  US-PRE-E13-S04 - Confidence-based model tiering
-# Purpose:       Choose the model tier as a pure function of resolution confidence.
-# Build:         choose_tier(resolutions, available_tiers) -> TierChoice(tier, reason, escalation_available).
-# Contract:      no resolutions or all >= 0.9 -> 0; any partial 0.6-0.9 -> 1; any unknown proper noun -> 2 or flag; missing tier -> highest configured tier, escalation_available=False (only tier 0 now, Q-25).
-# Pattern:       Pure function.
-# Collaborates:  config.py, pipeline.py.
-# Tests:         tests/concepts/test_tiering.py
-# Assumptions:   A-20, Q-20.
-# <<< STORY-GUIDE
+"""Confidence-based model tiering (US-PRE-E13-S04): pick the model tier from how well the KB
+covers the named entities of the request, as a pure function (same input, same tier).
+
+Rules (A-20, Q-20; thresholds in ``HIGH`` and ``PARTIAL``):
+- no entity, or every entity resolved with confidence >= 0.9 -> Tier 0 (small, render-only);
+- an entity resolved with confidence below 0.9 (thin or partial entry) -> Tier 1 (mid);
+- an unknown proper noun (no KB concept) -> Tier 2 (large); its span is also flagged as a
+  candidate for a KB addition.
+The wanted tier is the highest any entity asks for. When it is not configured, the router uses
+the highest configured tier below it and reports ``escalation_available = False``; the
+pipeline logs that. Today only Tier 0 is configured (Q-25), so every request runs on it.
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from pre.concepts.resolver import Resolution
+
+HIGH = 0.9
+PARTIAL = 0.6
+TIERS = (0, 1, 2)
 
 
-def choose_tier(resolutions, available_tiers):
-    raise NotImplementedError("US-PRE-E13-S04")
+@dataclass(frozen=True)
+class TierChoice:
+    """The tier to run (``tier``), the tier the entities asked for (``wanted``), why, whether
+    that tier was configured, and the unknown spans to consider for the KB."""
+
+    tier: int
+    wanted: int
+    reason: str
+    escalation_available: bool
+    kb_candidates: tuple[str, ...] = ()
+
+
+def _wanted(resolution: Resolution) -> int:
+    if resolution.canonical_id is None:
+        return 2
+    return 0 if resolution.confidence >= HIGH else 1
+
+
+REASONS = {0: "all_high_confidence", 1: "partial_kb_entry", 2: "unknown_entity"}
+
+
+def choose_tier(resolutions: Sequence[Resolution], available_tiers: Iterable[int]) -> TierChoice:
+    """Choose the model tier for one request.
+
+    Takes: the resolutions of ``resolver.resolve`` and the configured tiers (0 must be one).
+    Returns: ``TierChoice``; depends only on the resolutions' canonical_id and confidence and on
+    the configured tiers.
+    """
+    available = set(available_tiers)
+    wanted = max((_wanted(r) for r in resolutions), default=0)
+    tier = max(t for t in available if t <= wanted)
+    reason = REASONS[wanted] if resolutions else "no_entities"
+    candidates = tuple(dict.fromkeys(r.span for r in resolutions if r.canonical_id is None))
+    return TierChoice(tier, wanted, reason, wanted in available, candidates)

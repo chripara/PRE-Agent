@@ -4,20 +4,13 @@
 missing keys, so a typo in the config fails at start-up instead of being ignored.
 ``catalog_path`` points at the versioned resource catalog (US-PRE-E07-S03), ``kb_path`` at the
 concept knowledge base (US-PRE-E13-S01).
+``tiers`` holds the models of Tier 1 and Tier 2 for confidence-based tiering (US-PRE-E13-S04);
+Tier 0 is ``model``. Both are ``null`` for now (Q-25): a non-null tier fails the load, because
+running a second model needs its own backend and digest check, which come when one is chosen.
 ``InferenceLock`` is the locked inference profile (US-PRE-E00-S08): every option the backend
 sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducibility.md).
 ``num_predict`` caps the reply and is the output reserve of the token budget (US-PRE-E00-S09).
 """
-
-# >>> STORY-GUIDE  US-PRE-E13-S04 - Confidence-based model tiering
-# Purpose:       Tier -> model path table.
-# Build:         tiers: {0: ModelSpec, 1: ModelSpec | None, 2: ModelSpec | None}.
-# Contract:      ModelSpec(name: Ollama tag e.g. 'qwen3:14b', digest: expected sha256 digest). Tier 0 only for now (Q-25).
-# Pattern:       Part of Settings.
-# Collaborates:  concepts/tiering.py, llm/backend.py.
-# Tests:         tests/concepts/test_tiering.py
-# Assumptions:   Q-13, Q-20.
-# <<< STORY-GUIDE
 
 # >>> STORY-GUIDE  US-PRE-E12-S01 - Deterministic output content guardrail
 # Purpose:       Guardrail on/off and policy.
@@ -29,7 +22,7 @@ sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducib
 # Assumptions:   none.
 # <<< STORY-GUIDE
 
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -85,9 +78,18 @@ class Settings:
     catalog_path: Path
     kb_path: Path
     decision_log_path: Path | None
+    tiers: dict[int, ModelSettings] = field(default_factory=dict)
+
+    def model_for(self, tier: int) -> ModelSettings:
+        """Return the model of a configured tier (Tier 0 is ``model``)."""
+        return self.model if tier == 0 else self.tiers[tier]
+
+    def available_tiers(self) -> tuple[int, ...]:
+        """Return the configured tiers, Tier 0 first."""
+        return (0, *sorted(self.tiers))
 
 
-def _section(data: dict[str, Any], name: str, keys: set[str]) -> dict[str, Any]:
+def _section(data: dict[str, Any], name: str, keys: set[Any]) -> dict[Any, Any]:
     section = data.get(name)
     if not isinstance(section, dict) or set(section) != keys:
         raise PreError(INVALID_INPUT, f"config section '{name}' must have keys {sorted(keys)}")
@@ -119,7 +121,8 @@ def load_settings(path: Path) -> Settings:
     Does: reads the YAML file; relative paths inside it are resolved against the file's folder.
     Takes: path to ``pre.yaml``.
     Returns: frozen ``Settings``.
-    Fails with: ``PreError(INVALID_INPUT)`` when the file has unknown, missing or malformed keys.
+    Fails with: ``PreError(INVALID_INPUT)`` when the file has unknown, missing or malformed keys,
+    or sets a model for Tier 1 or Tier 2 (not supported yet, Q-25).
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     expected = {
@@ -130,6 +133,7 @@ def load_settings(path: Path) -> Settings:
         "catalog_path",
         "kb_path",
         "decision_log_path",
+        "tiers",
     }
     if not isinstance(data, dict) or set(data) != expected:
         raise PreError(INVALID_INPUT, f"config must have top-level keys {sorted(expected)}")
@@ -137,6 +141,13 @@ def load_settings(path: Path) -> Settings:
     ollama = _section(data, "ollama", {"base_url", "timeout_s"})
     model = _section(data, "model", {"name", "digest"})
     inference = _section(data, "inference", {f.name for f in fields(InferenceLock)})
+    tiers = _section(data, "tiers", {1, 2})
+    if any(value is not None for value in tiers.values()):
+        raise PreError(
+            INVALID_INPUT,
+            "config section 'tiers': only Tier 0 (model) is supported for now; "
+            "leave tiers 1 and 2 null (Q-25)",
+        )
     log_path = data["decision_log_path"]
     return Settings(
         ollama=OllamaSettings(

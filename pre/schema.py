@@ -83,10 +83,12 @@ class Fingerprint(BaseModel):
 
 
 class Meta(BaseModel):
-    """Engine-added output data: the runtime fingerprint and the KB version (US-PRE-E13-S01)."""
+    """Engine-added output data: the runtime fingerprint, the KB version (US-PRE-E13-S01) and the
+    model tier the request ran on (US-PRE-E13-S04; its model is ``fingerprint.model_name``)."""
 
     fingerprint: Fingerprint
     kb_version: str
+    model_tier: int
 
 
 class PreOutput(LlmExpansion):
