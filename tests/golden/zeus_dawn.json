@@ -6,10 +6,10 @@
       "quantization": null,
       "runtime": "ollama",
       "runtime_version": null,
-      "prompt_version": "1.1.0",
+      "prompt_version": "1.2.0",
       "seed": 42
     },
-    "prompt_sha256": "20f37d4639f2e7e72dd9552a435f31f42305996d3995646a3d6fc3731aadefa6",
+    "prompt_sha256": "0e1a398ef457cd1dbac13a6238916e57ef1db6224e8121ccd6c171403e52570a",
     "envelope_key": null,
     "approved_by": null
   },

@@ -16,7 +16,7 @@
 | A-7 | (R2) Quantization comes from Ollama `show` | E00-S07 | low |
 | A-8 | 20-run test uses fake backend; real model behind `-m model` | E00-S08 | medium |
 | A-9 | (R2) Token counting by Ollama dry call (`num_predict: 0`); fake counts words; E00-S09: assumes `prompt_eval_count` covers the whole prompt even when Ollama reuses a cached prefix (checked by an opt-in model test) | E00-S09 | medium |
-| A-10 | Entity fixtures checked by keyword presence | E01-S06 | medium |
+| A-10 | Entity fixtures checked by keyword presence; E01-S06: case-insensitive substring on `positive_prompt`, `a|b` = either term | E01-S06 | medium |
 | A-11 | Injection patterns as constants; E02-S04: three phrase patterns (instruction override, role swap, JSON escape) plus markup escapes in `sanitize.py` | E02-S04 | low |
 | A-12 | Catalog not injected into prompt; checkpoint tokens out of scope; E07-S03: "explicitly requested" = named in request `controls` (a name only mentioned in the text is a model guess and is dropped); requested unknowns fail before generation | E07-S03 | low |
 | A-13 | "Contradiction" = output contains an `is_NOT` term of a resolved entity | E11-S01 | medium |
