@@ -1,5 +1,5 @@
 """Tests for the refine pipeline (US-PRE-BASE-S00, integrity US-PRE-E00-S07, lock US-PRE-E00-S08,
-retry policy under the decoding schema US-PRE-E00-S06)."""
+retry policy US-PRE-E00-S06, JSON extraction US-PRE-E10-S02)."""
 
 import json
 
@@ -61,16 +61,34 @@ def test_invalid_output_retried_once_then_error(settings, log):
     assert len(backend.calls) == 2
 
 
-def test_retry_only_on_validation_error(settings, log):
-    backend = FakeBackend(["not json", VALID_REPLY], models=MODELS)
+def test_no_json_object_retried_once_then_error(settings, log):
+    backend = FakeBackend(["not json", "still no object", VALID_REPLY], models=MODELS)
 
     with pytest.raises(PreError) as caught:
         run(RefineRequest(text="a fox"), settings, backend, log)
 
     assert caught.value.code == LLM_OUTPUT_INVALID
-    assert caught.value.details == {"errors": ["JSONDecodeError"], "structural": True}
+    assert caught.value.details == {"errors": ["NoJsonObject", "NoJsonObject"], "structural": True}
+    assert len(backend.calls) == 2
+
+
+def test_noisy_reply_recovered_without_retry(settings, log):
+    backend = FakeBackend([f"Here it is:\n```json\n{VALID_REPLY}\n```", VALID_REPLY], models=MODELS)
+
+    output = run(RefineRequest(text="a fox"), settings, backend, log)
+
+    assert output.camera == "wide shot"
     assert len(backend.calls) == 1
-    assert (log.records[-1]["step"], log.records[-1]["decision"]) == ("validate", "rejected")
+
+
+def test_double_object_logged_first_wins(settings, log):
+    backend = FakeBackend([VALID_REPLY + "\n" + INVALID], models=MODELS)
+
+    output = run(RefineRequest(text="a fox"), settings, backend, log)
+
+    assert output.camera == "wide shot"
+    record = next(r for r in log.records if r["step"] == "extract")
+    assert (record["decision"], record["data"]["objects"]) == ("first_object_wins", 2)
 
 
 def test_each_step_writes_decision_record(settings, log):
