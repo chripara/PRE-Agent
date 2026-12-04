@@ -19,7 +19,7 @@
 | A-10 | Entity fixtures checked by keyword presence; E01-S06: case-insensitive substring on `positive_prompt`, `a|b` = either term | E01-S06 | medium |
 | A-11 | Injection patterns as constants; E02-S04: three phrase patterns (instruction override, role swap, JSON escape) plus markup escapes in `sanitize.py` | E02-S04 | low |
 | A-12 | Catalog not injected into prompt; checkpoint tokens out of scope; E07-S03: "explicitly requested" = named in request `controls` (a name only mentioned in the text is a model guess and is dropped); requested unknowns fail before generation | E07-S03 | low |
-| A-13 | "Contradiction" = output contains an `is_NOT` term of a resolved entity | E11-S01 | medium |
+| A-13 | "Contradiction" = output contains an `is_NOT` term of a resolved entity; E11-S01: also a fixture `must_not_contain` term; a term the user text names is not a contradiction (A-24); CI scores recorded replies, the real model only with `--live` | E11-S01 | medium |
 | A-14 | Golden approval is a separate CLI command run by a person | E11-S02 | low |
 | A-15 | Hardware class = arch + build flags string in config | E11-S03 | low |
 | A-16 | (R2) Entity eval passes if >= 2 `is` terms present (all if fewer than 2) and no `is_NOT` | E11-S04 | medium |

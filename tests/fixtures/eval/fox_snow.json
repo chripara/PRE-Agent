@@ -1,0 +1,9 @@
+{
+  "input": "a red fox in fresh snow",
+  "must_contain": [
+    "fox",
+    "snow"
+  ],
+  "must_not_contain": [],
+  "fake_output": "{\"positive_prompt\": \"a red fox standing in fresh powder snow, breath visible in the cold air, soft snowflakes falling\", \"negative_prompt\": \"blurry, low detail\", \"camera\": \"eye-level telephoto\", \"lighting\": \"soft overcast light\", \"color\": \"white and rust orange\", \"composition\": \"rule of thirds\", \"lora\": [], \"controlnet\": [], \"style_presets\": []}"
+}
