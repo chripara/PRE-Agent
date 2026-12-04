@@ -10,6 +10,9 @@ running a second model needs its own backend and digest check, which come when o
 ``InferenceLock`` is the locked inference profile (US-PRE-E00-S08): every option the backend
 sends to Ollama comes from it, and the pipeline logs it per run (docs/reproducibility.md).
 ``num_predict`` caps the reply and is the output reserve of the token budget (US-PRE-E00-S09).
+``hardware_class`` (optional, US-PRE-E11-S03) names the machine class for the reproducibility
+envelope, e.g. ``rtx5070ti-16g/driver-576.02`` (A-15); left out or ``null``, outputs carry no
+envelope key and are compared with other runs only semantically (docs/reproducibility.md).
 """
 
 # >>> STORY-GUIDE  US-PRE-E12-S01 - Deterministic output content guardrail
@@ -79,6 +82,7 @@ class Settings:
     kb_path: Path
     decision_log_path: Path | None
     tiers: dict[int, ModelSettings] = field(default_factory=dict)
+    hardware_class: str | None = None
 
     def model_for(self, tier: int) -> ModelSettings:
         """Return the model of a configured tier (Tier 0 is ``model``)."""
@@ -135,8 +139,19 @@ def load_settings(path: Path) -> Settings:
         "decision_log_path",
         "tiers",
     }
-    if not isinstance(data, dict) or set(data) != expected:
-        raise PreError(INVALID_INPUT, f"config must have top-level keys {sorted(expected)}")
+    optional = {"hardware_class"}
+    if not isinstance(data, dict) or not expected <= set(data) <= expected | optional:
+        raise PreError(
+            INVALID_INPUT,
+            f"config must have top-level keys {sorted(expected)} (optional: {sorted(optional)})",
+        )
+    hardware_class = data.get("hardware_class")
+    if hardware_class is not None and (
+        not isinstance(hardware_class, str) or not hardware_class.strip()
+    ):
+        raise PreError(
+            INVALID_INPUT, "config key 'hardware_class' must be a non-empty string or null"
+        )
     base = path.parent
     ollama = _section(data, "ollama", {"base_url", "timeout_s"})
     model = _section(data, "model", {"name", "digest"})
@@ -161,4 +176,5 @@ def load_settings(path: Path) -> Settings:
         catalog_path=(base / data["catalog_path"]).resolve(),
         kb_path=(base / data["kb_path"]).resolve(),
         decision_log_path=(base / log_path).resolve() if log_path else None,
+        hardware_class=hardware_class.strip() if hardware_class else None,
     )

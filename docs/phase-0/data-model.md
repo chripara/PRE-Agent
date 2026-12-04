@@ -38,10 +38,10 @@ Constraints worth noting: unique `canonical_id` and aliases in the KB (load fail
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
 | `POST /v1/refine` | `RefineRequest {text: str, ssa: dict[str,str] = {}, controls: {lora?, controlnet?, style_presets?, constraints?}}` | `PreOutput` | 400, 422, 429, 502, 503, 504, 500 |
-| `GET /v1/health` | — | `{status, fingerprint, gpu_offload}` (gpu_offload null until the model is loaded) | 503 |
+| `GET /v1/health` | — | `{status, fingerprint, gpu_offload, envelope_key}` (gpu_offload null until the model is loaded; envelope_key null without `hardware_class`, E11-S03) | 503 |
 | `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff}` | 409 header missing |
 | `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` | 409 |
-| `POST /v1/eval/run` | `{live: bool = true}` (E11-S01; `mode` hash/semantic comes with E11-S03) | `Report {rubric_version, source (replay/live), per_fixture {name: {checks, score, problems}}, aggregate, baseline, passed, reason}` | 429, 502, 503, 504 (live) |
+| `POST /v1/eval/run` | `{live: bool = true}` (E11-S01; E11-S03 picks hash or semantic per golden fixture from the envelope key, CLI `--golden`, no request field) | `Report {rubric_version, source (replay/live), per_fixture {name: {checks, score, problems}}, aggregate, baseline, passed, reason}` | 429, 502, 503, 504 (live) |
 Inferred: all of it (no API in the stories except "health endpoint").
 
 ## Views / queries skeleton

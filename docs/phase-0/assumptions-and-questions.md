@@ -21,7 +21,7 @@
 | A-12 | Catalog not injected into prompt; checkpoint tokens out of scope; E07-S03: "explicitly requested" = named in request `controls` (a name only mentioned in the text is a model guess and is dropped); requested unknowns fail before generation | E07-S03 | low |
 | A-13 | "Contradiction" = output contains an `is_NOT` term of a resolved entity; E11-S01: also a fixture `must_not_contain` term; a term the user text names is not a contradiction (A-24); CI scores recorded replies, the real model only with `--live` | E11-S01 | medium |
 | A-14 | Golden approval is a separate CLI command run by a person | E11-S02 | low |
-| A-15 | Hardware class = arch + build flags string in config | E11-S03 | low |
+| A-15 | Hardware class = arch + build flags string in config; E11-S03: optional `hardware_class` string in `config/pre.yaml`, written by hand as GPU + VRAM + driver (e.g. `rtx5070ti-16g/driver-576.02`); Ollama version comes from the fingerprint; null = no envelope key, semantic checks only | E11-S03 | low |
 | A-16 | (R2) Entity eval passes if >= 2 `is` terms present (all if fewer than 2) and no `is_NOT` | E11-S04 | medium |
 | A-17 | Guardrail: whole-word, case-insensitive | E12-S01 | low |
 | A-18 | KB is a YAML file; E13-S01: first entries Zeus and Hercules only, more to be curated by the TD | E13-S01 | medium |

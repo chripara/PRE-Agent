@@ -14,17 +14,13 @@ aggregate or when the baseline was pinned with another rubric version.
 CLI: ``python -m pre.eval.harness --check-baseline`` (exit 1 when below the baseline);
 ``--live`` uses ``config/pre.yaml`` and Ollama; ``--write-baseline`` pins a new baseline from
 the run (only after the result is approved).
-"""
 
-# >>> STORY-GUIDE  US-PRE-E11-S03 - Reproducibility envelope
-# Purpose:       Hash checks in-envelope, semantic checks across.
-# Build:         mode: 'hash' | 'semantic'.
-# Contract:      —
-# Pattern:       Parameter.
-# Collaborates:  eval/envelope.py.
-# Tests:         tests/eval/test_envelope.py
-# Assumptions:   A-15.
-# <<< STORY-GUIDE
+Golden check (US-PRE-E11-S03): ``check_golden`` runs every golden fixture (``tests/golden/``)
+through the pipeline and compares the result with the approved ``expected`` under the
+reproducibility-envelope policy (``pre.eval.envelope.conformance``): hash inside the envelope
+recorded in the fixture header, semantic (schema + rubric) across envelopes.
+CLI: ``python -m pre.eval.harness --golden`` (needs Ollama; exit 1 when a fixture fails).
+"""
 
 import argparse
 import json
@@ -40,6 +36,7 @@ from pre import pipeline
 from pre.concepts.kb import KnowledgeBase, load_kb
 from pre.config import Settings, load_settings
 from pre.decision_log import DecisionLog
+from pre.eval.envelope import Conformance, conformance, envelope_key
 from pre.eval.rubric import RUBRIC_VERSION, RubricResult, score
 from pre.llm.backend import LlmBackend, OllamaBackend
 from pre.llm.extract import extract_json
@@ -48,6 +45,7 @@ from pre.schema import LlmExpansion, RefineRequest
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "tests" / "fixtures" / "eval"
 BASELINE = REPO / "eval" / "baseline.json"
+GOLDEN = REPO / "tests" / "golden"
 BANNED = REPO / "data" / "banned_terms.yaml"
 CONFIG = REPO / "config" / "pre.yaml"
 
@@ -146,16 +144,60 @@ def baseline_data(report: Report) -> dict[str, Any]:
     }
 
 
+def check_golden(
+    golden_dir: Path,
+    kb: KnowledgeBase,
+    settings: Settings,
+    backend: LlmBackend,
+    banned: Iterable[str] = (),
+) -> dict[str, Conformance]:
+    """Run every golden fixture and compare it with its approved output.
+
+    Takes: the golden folder, the KB, the settings (inference lock and ``hardware_class`` give
+    this run's envelope key), the backend and the banned terms.
+    Returns: one ``Conformance`` per fixture, by file stem. A fixture whose header
+    ``envelope_key`` equals this run's key is compared by hash; any other by schema + rubric
+    (the fixture's ``input.text`` is the rubric input).
+    """
+    banned = tuple(banned)
+    results: dict[str, Conformance] = {}
+    for name, case in load_fixtures(golden_dir).items():
+        text = case["input"]["text"]
+        output = pipeline.run(RefineRequest(text=text), settings, backend, DecisionLog())
+        key = envelope_key(output.meta.fingerprint, settings.inference, settings.hardware_class)
+        results[name] = conformance(
+            case["expected"],
+            output.model_dump(),
+            case["header"].get("envelope_key"),
+            key,
+            {"input": text},
+            kb,
+            banned,
+        )
+    return results
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point; returns the process exit code (0 passed, 1 failed)."""
     parser = argparse.ArgumentParser(description="Expansion-quality harness (US-PRE-E11-S01)")
     parser.add_argument("--check-baseline", action="store_true", help="exit 1 below baseline")
     parser.add_argument("--live", action="store_true", help="run the pipeline with Ollama")
     parser.add_argument("--write-baseline", action="store_true", help="pin this run")
+    parser.add_argument("--golden", action="store_true", help="envelope check of tests/golden")
     parser.add_argument("--fixtures", type=Path, default=FIXTURES)
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     args = parser.parse_args(argv)
     settings = load_settings(CONFIG)
+    if args.golden:
+        golden = check_golden(
+            GOLDEN,
+            load_kb(settings.kb_path),
+            settings,
+            OllamaBackend(settings),
+            load_banned(BANNED),
+        )
+        print(json.dumps({name: asdict(c) for name, c in golden.items()}, indent=2))
+        return 0 if all(c.passed for c in golden.values()) else 1
     backend = OllamaBackend(settings) if args.live else None
     report = run_eval(
         args.fixtures,
