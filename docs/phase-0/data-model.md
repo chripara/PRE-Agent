@@ -28,7 +28,7 @@ erDiagram
 | KB | data/kb/concepts.yaml | kb_version (semver), entries[] | E13-S01 | yes |
 | CATALOG | data/catalog.yaml | catalog_version (non-empty string), loras[{id}], controlnet_types[], style_presets[] (non-empty strings) | E07-S03 | shape yes, ids are placeholders (Q-32) |
 | PROMPT_TEMPLATE | prompts/system.yaml | prompt_version, content_sha256, text | E00-S05 | partly |
-| GOLDEN_FIXTURE | tests/golden/*.json | header {fingerprint, prompt_sha256, envelope_key, approved_by}, input, expected | E00-S05, E11-S02 | partly; E00-S05 added prompt_sha256 (gate for edits without a bump) |
+| GOLDEN_FIXTURE | tests/golden/*.json | header {fingerprint, prompt_sha256, envelope_key, approved_by, changes (E11-S02)}, input, expected | E00-S05, E11-S02 | partly; E00-S05 added prompt_sha256 (gate for edits without a bump) |
 | DECISION_RECORD | decision log JSONL | ts, run_id, step, decision, data{} | BASE | yes |
 | BANNED_TERMS | data/banned_terms.yaml | version, enabled (bool, default false), policy (remove/reject), terms[] | E12-S01 | partly |
 
@@ -39,8 +39,8 @@ Constraints worth noting: unique `canonical_id` and aliases in the KB (load fail
 |---|---|---|---|
 | `POST /v1/refine` | `RefineRequest {text: str, ssa: dict[str,str] = {}, controls: {lora?, controlnet?, style_presets?, constraints?}}` | `PreOutput` | 400, 422, 429, 502, 503, 504, 500 |
 | `GET /v1/health` | — | `{status, fingerprint, gpu_offload, envelope_key}` (gpu_offload null until the model is loaded; envelope_key null without `hardware_class`, E11-S03) | 503 |
-| `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff}` | 409 header missing |
-| `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` | 409 |
+| `POST /v1/golden/regenerate` | `{fixtures?: [str]}` | `{candidates_dir, diff, changes}` (E11-S02; never overwrites) | 422, 429, 502, 503, 504 |
+| `POST /v1/golden/approve` | `{candidates_dir, approver}` | `{approved: n}` (E11-S02) | 409 GOLDEN_UNRECORDED, 422 |
 | `POST /v1/eval/run` | `{live: bool = true}` (E11-S01; E11-S03 picks hash or semantic per golden fixture from the envelope key, CLI `--golden`, no request field) | `Report {rubric_version, source (replay/live), per_fixture {name: {checks, score, problems}}, aggregate, baseline, passed, reason}` | 429, 502, 503, 504 (live) |
 Inferred: all of it (no API in the stories except "health endpoint").
 

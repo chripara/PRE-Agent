@@ -1,7 +1,8 @@
 """Shared constants: error codes and their HTTP status.
 
 The first four codes come from the stories; BUSY, LLM_TIMEOUT and INTERNAL were added
-in Phase 0 round 4 (Q-30). ``ERROR_STATUS`` is the single code-to-status table used by
+in Phase 0 round 4 (Q-30); GOLDEN_UNRECORDED (409) with US-PRE-E11-S02: a golden candidate
+whose fingerprint changes are not recorded in its header. ``ERROR_STATUS`` is the single code-to-status table used by
 ``pre.api``. ``DATA_OPEN``/``DATA_CLOSE`` and ``INJECTION_PATTERNS`` are used by
 ``pre.sanitize`` and ``pre.llm.prompts`` (US-PRE-E02-S04, A-11).
 """
@@ -15,10 +16,12 @@ MODEL_INCOMPATIBLE = "MODEL_INCOMPATIBLE"
 BUSY = "BUSY"
 LLM_TIMEOUT = "LLM_TIMEOUT"
 INTERNAL = "INTERNAL"
+GOLDEN_UNRECORDED = "GOLDEN_UNRECORDED"
 
 ERROR_STATUS: dict[str, int] = {
     INVALID_INPUT: 422,
     RESOURCE_NOT_FOUND: 422,
+    GOLDEN_UNRECORDED: 409,
     BUSY: 429,
     INTERNAL: 500,
     LLM_OUTPUT_INVALID: 502,
